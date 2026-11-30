@@ -6,6 +6,8 @@
 - Unified skill update
 - Unified talent update
 - Unified totem update
+- Hunters' starting ranged weapon, ammo and quiver or ammo pouch follow their race's weapon skill group (`@GunHunters`,
+  `@CrossbowHunters`, `@BowHunters`), not the race their outfit was copied from (`[F-026]_charstartoutfit.sql`)
 - Removes `playercreateinfo` rows for race/class pairs missing from CharBaseInfo, so the server and bots only use the combinations a race actually offers
 - `patches/core/race-templates.patch` (azerothcore-wotlk): replaces per-race core code with `player_race_template` (see
   F-091_race-setup), so races need no enum entries or recompile
