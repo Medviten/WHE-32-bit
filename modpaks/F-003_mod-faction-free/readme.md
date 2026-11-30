@@ -7,6 +7,8 @@
 - No PvP flagging in enemy capitals (core patch; `AllowTwoSide.EnemyTerritory = 0` turns it off)
 - Quests reward reputation with opposing factions (core patch; `AllowTwoSide.QuestReputation = 0` turns it off)
 - Team-dependent kills reward both teams' factions (core patch; `AllowTwoSide.KillReputation = 0` turns it off)
+- Kill targets from other modpaks whose faction it makes friendly to all players get faction 14 instead (`[F-003]_creature_template.sql`; so far the Lost Isles' SI:7 Assassins)
+- Empties AzerothCore's `factiontemplate_dbc` table, whose stock rows would otherwise override the changed FactionTemplate.dbc on the server (`[F-003]_factiontemplate_dbc.sql`)
 
 ### Teleport network (optional)
 NPCs in the capitals that teleport players to cities and instances, with their decorations. To use it:
