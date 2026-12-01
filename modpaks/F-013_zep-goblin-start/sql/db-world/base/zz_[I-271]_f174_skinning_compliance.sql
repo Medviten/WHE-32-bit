@@ -16,11 +16,13 @@
 -- ============================================================
 -- 1. Kezan (zone 4737) starter beasts -- F-002 tier
 -- ============================================================
--- Table 299 is F-002's starting-zone table (Ruined Leather Scraps 1-3, plus the
+-- Table 299 was F-002's starting-zone table (Ruined Leather Scraps 1-3, plus the
 -- F-001 skinning-knife bonus references). Kezan is the 9th starting zone; it
 -- post-dates F-002's "8/8 zones complete" closure, so these two fall under the
--- same starter-zone rule as every other racial start.
-UPDATE `creature_template` SET skinloot = 299 WHERE entry IN (
+-- same starter-zone rule as every other racial start. WHE has no table 299 (the
+-- server dropped the skinning with an error): stock's starter beasts' 100002
+-- (Mottled Boar: Light Leather, Ruined Leather Scraps) instead.
+UPDATE `creature_template` SET skinloot = 100002 WHERE entry IN (
   34865, -- Tunneling Worm (level 1, family 42 worm, 25 spawns)
   35613  -- Keensnout Potbelly (level 3, boar, 7 spawns)
 );

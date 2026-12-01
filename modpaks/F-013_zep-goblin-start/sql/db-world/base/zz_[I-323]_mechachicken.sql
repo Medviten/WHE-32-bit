@@ -58,3 +58,9 @@ UPDATE `creature_template` SET
   `skinloot`   = 100030,
   `lootid`     = 38224
 WHERE entry = 38224;
+
+-- Its own loot rows (lootid 38224 above), which nothing wrote: the server dropped the loot id with an error.
+DELETE FROM `creature_loot_template` WHERE `Entry` = 38224;
+INSERT INTO `creature_loot_template` (`Entry`, `Item`, `Reference`, `Chance`, `QuestRequired`, `LootMode`, `GroupId`, `MinCount`, `MaxCount`, `Comment`) VALUES
+(38224, 84416, 0, 100, 0, 1, 0, 1, 1, 'Mechachicken - Defective Gear'),
+(38224, 84415, 0, 20, 0, 1, 0, 1, 1, 'Mechachicken - Flimsy Sprocket');
