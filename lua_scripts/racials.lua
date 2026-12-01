@@ -27,7 +27,7 @@ local RIDE_APPRENTICE_SPELL = 33388
 local RIDE_JOURNEYMAN_SPELL = 33391
 
 local WORGEN_APPRENTICE_MALE   = 87840
-local WORGEN_APPRENTICE_FEMALE = 87841
+local WORGEN_APPRENTICE_FEMALE = 14999011  -- @SpellRunningWildFemale60 (was 87841)
 local WORGEN_JOURNEYMAN_MALE   = 110010
 local WORGEN_JOURNEYMAN_FEMALE = 110011
 
@@ -35,7 +35,7 @@ local DARKFLIGHT_SPELL_ID = 68992
 
 -- Replace these with your actual spell IDs
 local TWO_FORMS_HUMAN_MALE      = 68996  -- placeholder
-local TWO_FORMS_HUMAN_FEMALE    = 68995  -- placeholder
+local TWO_FORMS_HUMAN_FEMALE    = 14999010  -- placeholder; @SpellHumanFormMale (was 68995)
 local PRE_WORGEN_HUMAN_MALE     = 68994  -- placeholder
 local PRE_WORGEN_HUMAN_FEMALE   = 110020  -- placeholder
 
