@@ -11,6 +11,7 @@
 - `sql/db-world/base/[I-392]_valley_of_the_watchers_lotus.sql` moves Purple Lotus node 216186 (Valley of the Watchers, Tanaris) out of a closed pocket in Open Azeroth's Uldum entrance building, to open ground east of it
 - `sql/db-world/base/[AUTO,I-170]_mesh_fix_gameobject_un_goro_crater.sql` lifts 113 Un'Goro Crater spawns out of Open Azeroth's terrain. Its revert file (stock positions) used to sit beside it and ran after it, undoing every move; it's gone
 - `sql/db-world/base/[I-393]_un_goro_underground_nodes.sql` lifts 7 more Un'Goro nodes 1.8-2.7 yd under the terrain onto it (power crystals, a Bloodpetal Sprout and the mithril/gold/truesilver spot at -7001 -2451)
+- `sql/db-world/base/[I-394]_oa_node_fixes.sql` fixes 130 herb, ore and other lootable spawns on Kalimdor and the Eastern Kingdoms that Open Azeroth's edits left under raised ground (the Redridge - Swamp of Sorrows path, the Greymane Wall), floating over lowered ground (Deadwood Village in Felwood) or inside doodads it added (Zul'Aman trees, Winterspring). Made by WHE-256-bit's `tools/races/oa_node_check.py`, which compares each spawn with OA's tile and the stock tile it replaced; spawns in mines and caves OA added, or under its buildings, are listed for review, not moved
 
 ### Known Issues
 - Minimaps not visible in some places
