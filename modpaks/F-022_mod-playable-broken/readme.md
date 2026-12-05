@@ -4,6 +4,7 @@
 ### Features
 - Playable Broken
     - Racial faction: Broken of the Alliance
+    - Client files in WHE-common's `Character\BrokenPC` (models `BrokenPCMale`/`BrokenPCFemale`), so Broken NPCs keep the stock model and textures
 
 ### Known Issues
 - Voice may not be working

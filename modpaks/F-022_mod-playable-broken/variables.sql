@@ -16,8 +16,8 @@ SET @BrokenKnowThyEnemy               = @KnowThyEnemyAlliance;
 SET @BrokenExplorationSound           = @DraeneiExplorationSound;
 SET @BrokenCinematicSequence          = @DraeneiCinematicSequence;
 SET @BrokenBlood                      = 1;
-SET @BrokenMaleModelPath              = 'Character\\BROKEN\\male\\BrokenMale.M2';
-SET @BrokenFemaleModelPath            = 'Character\\BROKEN\\female\\BrokenFemale.M2';
+SET @BrokenMaleModelPath              = 'Character\\BrokenPC\\Male\\BrokenPCMale.M2';
+SET @BrokenFemaleModelPath            = 'Character\\BrokenPC\\Female\\BrokenPCFemale.M2';
 SET @BrokenMaleFootprint              = @FootprintHoof;
 SET @BrokenFemaleFootprint            = @FootprintHoof;
 
