@@ -510,8 +510,8 @@ SET @VulperaMaleModel                                          =    @NextModelID
 SET @VulperaFemaleModel                                        =    @NextModelID := @NextModelID +1; -- 40005;
 SET @PandarenMaleModel                                         =    @NextModelID := @NextModelID +1; -- 40006;
 SET @PandarenFemaleModel                                       =    @NextModelID := @NextModelID +1; -- 40007;
-SET @BrokenMaleModel                                           =     2367;
-SET @BrokenFemaleModel                                         =     2368;
+SET @BrokenMaleModel                                           =     39990; -- own id, not stock 2367: Broken NPCs keep the stock model (chain ids would shift later modpaks')
+SET @BrokenFemaleModel                                         =     39991; -- own id, not stock 2368
 SET @KulTiranMaleModel                                         =    @NextModelID := @NextModelID +1; -- 40008;
 SET @KulTiranFemaleModel                                       =    @NextModelID := @NextModelID +1; -- 40009;
 SET @GilneanMaleModel                                          =    @NextModelID := @NextModelID +1; -- 40010; -- Cataclysm human
@@ -612,8 +612,8 @@ SET @AlliancePandarenMaleDisplay                               =    @NextDisplay
 SET @AlliancePandarenFemaleDisplay                             =    @NextDisplayID := @NextDisplayID +1; -- 40007;
 SET @HordePandarenMaleDisplay                                  =    @NextDisplayID := @NextDisplayID +1; -- 40008;
 SET @HordePandarenFemaleDisplay                                =    @NextDisplayID := @NextDisplayID +1; -- 40009;
-SET @BrokenMaleDisplay                                         =    17576; -- 21105; -- default 17576 (but no extended display)
-SET @BrokenFemaleDisplay                                       =    17577; -- 40010; -- default 17577 (but no extended display)
+SET @BrokenMaleDisplay                                         =    39990; -- own id, not stock 17576 (Broken NPCs use it)
+SET @BrokenFemaleDisplay                                       =    39991; -- own id, not stock 17577
 SET @KulTiranMaleDisplay                                       =    @NextDisplayID := @NextDisplayID +1; -- 40011;
 SET @KulTiranFemaleDisplay                                     =    @NextDisplayID := @NextDisplayID +1; -- 40012;
 SET @NagaMaleDisplay                                           =    @NextDisplayID := @NextDisplayID +1; -- 40013;
