@@ -46,7 +46,7 @@ index 3d2eb09c3..4e154b662 100644
  
      virtual std::string GetDebugInfo() const;
 diff --git a/src/server/game/AI/SmartScripts/SmartAI.cpp b/src/server/game/AI/SmartScripts/SmartAI.cpp
-index e2bf14fcc..38f7da824 100644
+index e2bf14fcc..50cf22f9e 100644
 --- a/src/server/game/AI/SmartScripts/SmartAI.cpp
 +++ b/src/server/game/AI/SmartScripts/SmartAI.cpp
 @@ -27,6 +27,7 @@
@@ -57,25 +57,54 @@ index e2bf14fcc..38f7da824 100644
  
  SmartAI::SmartAI(Creature* c) : CreatureAI(c)
  {
-@@ -1105,7 +1106,16 @@ void SmartAI::InitializeAI()
+@@ -70,6 +71,7 @@ SmartAI::SmartAI(Creature* c) : CreatureAI(c)
+     mInvincibilityHpLevel = 0;
+ 
+     mJustReset = false;
++    mRespawnEventRanAtInit = false;
+ 
+     mcanSpawn = true;
+ 
+@@ -860,6 +862,14 @@ bool SmartAI::AssistPlayerInCombatAgainst(Unit* who)
+ 
+ void SmartAI::JustRespawned()
+ {
++    // Custom: the first-tick call for a freshly created creature, whose respawn event already ran in
++    // InitializeAI. Its reset (template faction, event phase 0) would undo what that event set.
++    if (mRespawnEventRanAtInit)
++    {
++        mRespawnEventRanAtInit = false;
++        return;
++    }
++
+     mDespawnTime = 0;
+     mDespawnState = 0;
+     mEscortState = SMART_ESCORT_NONE;
+@@ -1105,7 +1115,23 @@ void SmartAI::InitializeAI()
      {
          mJustReset = true;
          JustReachedHome();
--        GetScript()->ProcessEventsFor(SMART_EVENT_RESPAWN);
 +
-+        // Every freshly created creature now has TriggerJustRespawned set (#25482), so
+         GetScript()->ProcessEventsFor(SMART_EVENT_RESPAWN);
++
++        // Custom: every freshly created creature now has TriggerJustRespawned set (#25482), so
 +        // Creature::Update delivers JustRespawned - and with it SMART_EVENT_RESPAWN - on its
-+        // first tick. Firing the event here as well would run every respawn action twice, which
-+        // is invisible for idempotent actions (flags, morphs, auras) but duplicates anything
-+        // that spawns state: a summon on respawn produces two creatures stacked on each other.
-+        // Temp summons skip the JustRespawned path (#25533), so they still need the event here.
++        // first tick too. Running every respawn action twice is invisible for idempotent actions
++        // (flags, morphs, auras) but duplicates anything that spawns state: a summon on respawn
++        // produces two creatures stacked on each other. So that first JustRespawned is skipped.
++        // The event runs here rather than on the first tick: until it has run, the creature has
++        // its template's faction and flags, and other creatures see it with them (the Stockade's
++        // Defias Prisoners, faction 290 until their respawn event sets 17, were attacked by the
++        // other Defias). Temp summons skip the JustRespawned path (#25533).
 +        // GoblinStartZone.Enable off keeps the stock double event.
-+        if (me->IsSummon() || !sWorld->getBoolConfig(CONFIG_GOBLIN_START_ZONE))
-+            GetScript()->ProcessEventsFor(SMART_EVENT_RESPAWN);
++        // Only while that tick is pending: InitializeAI also runs again later (a charm ending), and the
++        // next real respawn must not be skipped.
++        if (!me->IsSummon() && me->IsJustRespawnedPending() && sWorld->getBoolConfig(CONFIG_GOBLIN_START_ZONE))
++            mRespawnEventRanAtInit = true;
      }
  }
  
-@@ -1218,11 +1228,26 @@ void SmartAI::sQuestAccept(Player* player, Quest const* quest)
+@@ -1218,11 +1244,26 @@ void SmartAI::sQuestAccept(Player* player, Quest const* quest)
      GetScript()->ProcessEventsFor(SMART_EVENT_ACCEPTED_QUEST, player, quest->GetQuestId());
  }
  
@@ -103,7 +132,7 @@ index e2bf14fcc..38f7da824 100644
  {
      if (on)
 diff --git a/src/server/game/AI/SmartScripts/SmartAI.h b/src/server/game/AI/SmartScripts/SmartAI.h
-index bb4b8f6ea..b3ca394bf 100644
+index bb4b8f6ea..51a53cb16 100644
 --- a/src/server/game/AI/SmartScripts/SmartAI.h
 +++ b/src/server/game/AI/SmartScripts/SmartAI.h
 @@ -193,8 +193,10 @@ public:
@@ -118,6 +147,16 @@ index bb4b8f6ea..b3ca394bf 100644
      void sOnGameEvent(bool start, uint16 eventId) override;
  
      uint32 mEscortQuestID;
+@@ -268,6 +270,9 @@ private:
+     void UpdateMeleeStance();
+     uint32 mEscortInvokerCheckTimer;
+     bool mJustReset;
++    // Custom: SMART_EVENT_RESPAWN already ran in InitializeAI, so the first-tick JustRespawned of a freshly
++    // created creature is skipped (GoblinStartZone.Enable only, see InitializeAI)
++    bool mRespawnEventRanAtInit;
+ 
+     bool mcanSpawn;
+ 
 diff --git a/src/server/game/AI/SmartScripts/SmartScript.cpp b/src/server/game/AI/SmartScripts/SmartScript.cpp
 index 35a8896e7..92414834e 100644
 --- a/src/server/game/AI/SmartScripts/SmartScript.cpp
@@ -358,6 +397,19 @@ index 78b871e5a..3f7008d4c 100644
  };
  
  #define sConditionMgr ConditionMgr::instance()
+diff --git a/src/server/game/Entities/Creature/Creature.h b/src/server/game/Entities/Creature/Creature.h
+index b8b3701e5..54b34b1ba 100644
+--- a/src/server/game/Entities/Creature/Creature.h
++++ b/src/server/game/Entities/Creature/Creature.h
+@@ -77,6 +77,8 @@ public:
+     [[nodiscard]] bool HasFlagsExtra(uint32 flag) const { return GetCreatureTemplate()->HasFlagsExtra(flag); }
+     [[nodiscard]] bool IsRacialLeader() const { return GetCreatureTemplate()->RacialLeader; }
+     [[nodiscard]] bool IsCivilian() const { return HasFlagsExtra(CREATURE_FLAG_EXTRA_CIVILIAN); }
++    // Custom: whether Update will call AI()->JustRespawned on the next tick (read by SmartAI::InitializeAI)
++    [[nodiscard]] bool IsJustRespawnedPending() const { return TriggerJustRespawned; }
+     [[nodiscard]] bool IsTrigger() const { return HasFlagsExtra(CREATURE_FLAG_EXTRA_TRIGGER); }
+     [[nodiscard]] bool IsGuard() const { return HasFlagsExtra(CREATURE_FLAG_EXTRA_GUARD); }
+     CreatureMovementData const& GetMovementTemplate() const;
 diff --git a/src/server/game/Entities/GameObject/GameObject.cpp b/src/server/game/Entities/GameObject/GameObject.cpp
 index 0957aa667..c2d715c78 100644
 --- a/src/server/game/Entities/GameObject/GameObject.cpp
