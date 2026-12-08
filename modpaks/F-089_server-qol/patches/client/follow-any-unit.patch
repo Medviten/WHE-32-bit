@@ -1,0 +1,26 @@
+diff --git a/WoW/Source/Object/ObjectClient/Unit_C.cpp b/WoW/Source/Object/ObjectClient/Unit_C.cpp
+index 9385297..f0cefcb 100644
+--- a/WoW/Source/Object/ObjectClient/Unit_C.cpp
++++ b/WoW/Source/Object/ObjectClient/Unit_C.cpp
+@@ -22554,18 +22554,9 @@ bool CGPlayer_C::ClickToMove(int32_t type, const WOWGUID* guid, const C3Vector*
+ // VERIFY: ba7cd01f manual
+ // OFFSET: 0x00729BD0
+ bool CGUnit_C::IsValidFollowTarget(CGUnit_C* unit) {
+-    if (unit == this || !(unit->m_obj->m_type & TYPE_PLAYER) || unit->m_unit->m_unitFieldCharmedby) {
+-        return false;
+-    }
+-
+-    FactionTemplateRec* faction = g_factionTemplateDB.GetRecord(this->m_unit->m_unitFieldFactiontemplate);
+-    FactionTemplateRec* other = g_factionTemplateDB.GetRecord(unit->m_unit->m_unitFieldFactiontemplate);
+-
+-    if (faction && other && faction->m_factionGroup != other->m_factionGroup) {
+-        return false;
+-    }
+-
+-    return !this->CanAttack(unit);
++    // Custom: any unit can be followed, NPCs and enemy players included (stock: only players of the same faction group
++    // that can't be attacked)
++    return unit != this && !unit->m_unit->m_unitFieldCharmedby;
+ }
+ 
+ // VERIFY: b7e6c0b3 auto
