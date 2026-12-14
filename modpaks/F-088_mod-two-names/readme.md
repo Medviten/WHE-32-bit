@@ -10,6 +10,8 @@
 
 `patches/core/whisper-names-with-spaces.patch` handles `/w John Doe hello` typed without quotes, which the client sends as a whisper to `John` saying `Doe hello`. If no `John` is online, the core tries the first words of the message as the rest of the name, up to three words. A player actually named `John` keeps priority.
 
+`patches/core/command-names-with-spaces.patch` does the same for GM commands that take a player name, such as `.appear John Doe` and `.summon John Doe`. Before using the first word alone, the core tries it with up to three following words, longest first, and takes the first name that belongs to a character. Here `John Doe` wins over a player named `John`, since a command has no message text to lose.
+
 ### Client patch
 `patches/client/names-with-spaces.patch` lets the client's name check accept spaces and hyphens, any character set it knows, and names of up to 47 bytes. It applies to wowdecomp as it was before this project's changes; the wowdecomp client already includes it. On a stock `Wow.exe`, use the module's `patch_wow.bat` instead.
 
