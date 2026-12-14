@@ -1,0 +1,22 @@
+diff --git a/data/sql/updates/pending_db_characters/rev_1797250791000000000.sql b/data/sql/updates/pending_db_characters/rev_1797250791000000000.sql
+new file mode 100644
+index 000000000..e743fcf92
+--- /dev/null
++++ b/data/sql/updates/pending_db_characters/rev_1797250791000000000.sql
+@@ -0,0 +1,3 @@
++-- WHE achievement criteria ids pass 65535 (explore criteria from 161000, ids like 1610209): the smallint column
++-- rejected their progress ("Out of range value for column 'criteria'"), so it was never saved.
++ALTER TABLE `character_achievement_progress` MODIFY `criteria` INT UNSIGNED NOT NULL;
+diff --git a/src/server/game/Achievements/AchievementMgr.cpp b/src/server/game/Achievements/AchievementMgr.cpp
+index 210d7818e..290a8df16 100644
+--- a/src/server/game/Achievements/AchievementMgr.cpp
++++ b/src/server/game/Achievements/AchievementMgr.cpp
+@@ -652,7 +652,7 @@ void AchievementMgr::LoadFromDB(PreparedQueryResult achievementResult, PreparedQ
+         do
+         {
+             Field* fields = criteriaResult->Fetch();
+-            uint32 id      = fields[0].Get<uint16>();
++            uint32 id      = fields[0].Get<uint32>(); // Custom: INT column, WHE criteria ids pass 65535
+             uint32 counter = fields[1].Get<uint32>();
+             time_t date    = time_t(fields[2].Get<uint32>());
+ 
