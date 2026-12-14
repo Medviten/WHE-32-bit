@@ -35,11 +35,3 @@ Worgoblin.RunningWild.FreeJourneyman = 1
 #        Default:     1
 
 Worgoblin.StartingPet.Enable = 1
-
-#
-#    Worgoblin.Honor.GuardsAndElites (bool)
-#        Description: If enabled, killing a guard or an elite of the opposing faction rewards honor, as much as killing a
-#                     player of its level would, shared over the group. Not in battlegrounds or arenas.
-#        Default:     1
-
-Worgoblin.Honor.GuardsAndElites = 1
