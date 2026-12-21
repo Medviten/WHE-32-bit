@@ -1,8 +1,8 @@
 diff --git a/src/server/game/Entities/Player/Player.cpp b/src/server/game/Entities/Player/Player.cpp
-index f2b3207..68da5a1 100644
+index b8515d4..3a632c8 100644
 --- a/src/server/game/Entities/Player/Player.cpp
 +++ b/src/server/game/Entities/Player/Player.cpp
-@@ -14016,6 +14016,10 @@ void Player::HandleFall(MovementInfo const& movementInfo)
+@@ -14296,6 +14296,10 @@ void Player::HandleFall(MovementInfo const& movementInfo)
                  if (HasAura(SPELL_DIVINE_PROTECTION))
                      damage /= 2;
  

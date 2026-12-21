@@ -215,3 +215,8 @@ VALUES
   (6623, 91269, 100000, 755, 300, 0, 0, 0, 0, 0),   -- Master Jewelers Kit
   (6623, 91259, 100000, 755, 375, 0, 0, 0, 0, 0),   -- Saronite Fasteners
   (6623, 91270, 200000, 755, 375, 0, 0, 0, 0, 0);   -- Grand Master Jewelers Kit
+
+-- The hammers, rivets, tools, drills, fasteners and kits above are F-001's spells, and only exist while a
+-- modpak defines them (none does at the moment, so the server skipped each row with an error). Keep the rows whose
+-- spell the built Spell.dbc has.
+DELETE FROM `trainer_spell` WHERE `TrainerId` = 6623 AND `SpellId` NOT IN (SELECT `id` FROM `dbc_db`.`spell`);

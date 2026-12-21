@@ -1,0 +1,338 @@
+diff --git a/Engine/Source/Services/AsyncFile.cpp b/Engine/Source/Services/AsyncFile.cpp
+index 21ccb035..a1b94b7f 100644
+--- a/Engine/Source/Services/AsyncFile.cpp
++++ b/Engine/Source/Services/AsyncFile.cpp
+@@ -58,6 +58,18 @@ static CAsyncQueue* s_asyncQueues[3];
+ // STATIC: 0x00B4A218
+ static uint32_t s_threadSleep;
+ 
++// Custom: in play (no loading screen, no file wait), files read in the background are finished for at most
++// s_frameBudgetMs a frame (asyncFrameBudget, 0 = the original: up to asyncHandlerTimeout) and the rest wait, in
++// order, for the next frame, so a crowd or a new zone streaming in doesn't freeze one frame for 10+ ms
++static uint32_t s_frameBudgetMs;
++static int32_t s_inFileWait;
++static bool s_loadingScreen;
++
++// Custom: readers wake as soon as a file is queued, and a thread waiting for files as soon as one is read, instead of
++// polling with OsSleep(1), which lasts a whole timer tick (up to ~16 ms) unless the timer resolution was raised
++static SEvent s_readerWorkEvent(0, 0);
++static SEvent s_fileReadEvent(0, 0);
++
+ namespace AsyncFileRead {
+     // STATIC: 0x00B4A21C
+     SEvent s_shutdownEvent(1, 0);
+@@ -149,6 +161,11 @@ int32_t AsyncFileReadPollHandler(const void* data, void* param) {
+         if (OsGetAsyncTimeMs() - start > s_handlerTimeout) {
+             break;
+         }
++
++        // Custom: the in-play limit (see s_frameBudgetMs)
++        if (s_frameBudgetMs && !s_inFileWait && !s_loadingScreen && OsGetAsyncTimeMs() - start >= s_frameBudgetMs) {
++            break;
++        }
+     }
+ 
+     for (uint32_t i = 0; i < s_asyncPollHandlers.Count(); i++) {
+@@ -295,6 +312,7 @@ void AsyncFileReadWait(CAsyncObject* object) {
+     }
+ 
+     g_queueLock.Leave();
++    s_readerWorkEvent.Set(); // Custom: wake a reader for it
+ 
+     if (SFile::IsStreamingMode()) {
+         SFile::SetFilePriority(object->m_file, 1, 0);
+@@ -308,6 +326,8 @@ void AsyncFileReadWait(CAsyncObject* object) {
+         s_ingameStartCallback();
+     }
+ 
++    s_inFileWait++; // Custom: no per-frame limit while the game waits for a file
++
+     do {
+         if (s_ingameProgressCallback) {
+             s_ingameProgressCallback(0.0f, 0);
+@@ -319,9 +339,10 @@ void AsyncFileReadWait(CAsyncObject* object) {
+             break;
+         }
+ 
+-        OsSleep(1);
++        s_fileReadEvent.Wait(1); // Custom: was OsSleep(1), see s_fileReadEvent
+     } while (true);
+ 
++    s_inFileWait--;
+     s_waiting--;
+ }
+ 
+@@ -433,8 +454,14 @@ uint32_t STORMAPI AsyncFileReadThread(void* param) {
+             object->m_queue = nullptr;
+             object->m_isCurrent = 1;
+             thread->m_currentObject = object;
++            // Custom: more files queued, so wake another reader (asyncReaders) to read the next one alongside
++            bool moreWork = queue->m_readList.Head() || queue->m_staleList.Head();
+             g_queueLock.Leave();
+ 
++            if (moreWork) {
++                s_readerWorkEvent.Set();
++            }
++
+             for (int32_t retries = 10; retries; ) {
+                 if (SFile::IsStreamingMode() && object->m_file->m_type) {
+                     SFile::MakeFileLocal(object->m_file, (object->m_priority > 127) + 1, true);
+@@ -459,6 +486,7 @@ uint32_t STORMAPI AsyncFileReadThread(void* param) {
+             object->m_isCurrent = 0;
+             object->m_isRead = 1;
+             g_queueLock.Leave();
++            s_fileReadEvent.Set(); // Custom: wake a thread waiting for it
+ 
+             if (s_threadSleep && ++count == s_threadSleep) {
+                 OsSleep(1);
+@@ -467,7 +495,7 @@ uint32_t STORMAPI AsyncFileReadThread(void* param) {
+         }
+ 
+         g_queueLock.Leave();
+-        OsSleep(1);
++        s_readerWorkEvent.Wait(1); // Custom: was OsSleep(1), see s_readerWorkEvent
+     }
+ 
+     return 0;
+@@ -559,6 +587,7 @@ void AsyncFileReadObject(CAsyncObject* object, int32_t urgent) {
+     }
+ 
+     g_queueLock.Leave();
++    s_readerWorkEvent.Set(); // Custom: wake a reader for it
+ 
+     if (SFile::IsStreamingMode()) {
+         SFile::SetFilePriority(object->m_file, 0, 0);
+@@ -652,6 +681,7 @@ void AsyncFileReadWaitAll() {
+     }
+ 
+     s_progressCount = total;
++    s_inFileWait++; // Custom: no per-frame limit while the game waits for files
+ 
+     while (AsyncFileReadIsReading()) {
+         AsyncFileReadPollHandler(nullptr, nullptr);
+@@ -672,9 +702,31 @@ void AsyncFileReadWaitAll() {
+             s_asyncProgressCallback(progress, s_asyncProgressCallbackParams);
+         }
+ 
+-        OsSleep(1);
++        s_fileReadEvent.Wait(1); // Custom: was OsSleep(1), see s_fileReadEvent
+     }
+ 
++    s_inFileWait--;
+     s_asyncProgressCallback = nullptr;
+     DebugLog("AsyncFileReadWaitAll() Leave\n");
+ }
++
++// Custom: see s_frameBudgetMs
++void AsyncFileReadSetFrameBudget(uint32_t milliseconds) {
++    s_frameBudgetMs = milliseconds;
++}
++
++// Custom: while a loading screen is up, files are finished without the per-frame limit
++void AsyncFileReadSetLoadingScreen(bool shown) {
++    s_loadingScreen = shown;
++}
++
++// Custom: extra reader threads on the disk queue (asyncReaders), so files are read and unpacked side by side instead
++// of one after another; the archives lock their own reads (IOLockUnit), as the main thread already reads alongside
++// the original single reader
++void AsyncFileReadAddReaders(uint32_t count) {
++    static const char* s_names[] = { "Disk Queue 2", "Disk Queue 3", "Disk Queue 4", "Disk Queue 5", "Disk Queue 6", "Disk Queue 7", "Disk Queue 8" };
++
++    for (uint32_t i = 0; i < count && i < sizeof(s_names) / sizeof(s_names[0]); i++) {
++        AsyncFileReadCreateThread(s_asyncQueues[0], s_names[i]);
++    }
++}
+diff --git a/Engine/Source/Services/AsyncFile.h b/Engine/Source/Services/AsyncFile.h
+index 5e531fae..04359a0e 100644
+--- a/Engine/Source/Services/AsyncFile.h
++++ b/Engine/Source/Services/AsyncFile.h
+@@ -48,6 +48,10 @@ int32_t AsyncFileReadPollHandler(const void* data, void* param);
+ void AsyncFileReadSetProgressCallback(void (*callback)(float, void*), void* param);
+ uint32_t STORMAPI AsyncFileReadThread(void* param);
+ void AsyncFileReadUnloadPostList();
++// Custom: per-frame limit on finishing files in play, the loading screen exemption, and extra disk readers (AsyncFile.cpp)
++void AsyncFileReadSetFrameBudget(uint32_t milliseconds);
++void AsyncFileReadSetLoadingScreen(bool shown);
++void AsyncFileReadAddReaders(uint32_t count);
+ void AsyncFileReadWait(CAsyncObject* object);
+ void AsyncFileReadWaitAll();
+ void DefaultAsyncObjectCleanupCallback(CAsyncObject* object);
+diff --git a/WoW/Source/Client.cpp b/WoW/Source/Client.cpp
+index 68fa2822..35c9911b 100644
+--- a/WoW/Source/Client.cpp
++++ b/WoW/Source/Client.cpp
+@@ -1704,6 +1704,8 @@ bool InitializeGlobal() {
+     }
+ 
+     CVar::Register("useEnglishAudio", "override the locale and use English audio", 0, "0", nullptr, CATEGORY_DEFAULT, false, nullptr, false);
++    // Custom: how often a second the world under a still mouse is picked again (see CGWorldFrame::OnLayerUpdate); 0 is stock
++    CVar::Register("worldPickRate", "Times a second the world under a still mouse is picked again (0: every frame)", 0, "60", nullptr, CATEGORY_DEFAULT, false, nullptr, false);
+ 
+     if (SFile::IsTrial()) {
+         StartupReport(firstRun);
+diff --git a/WoW/Source/Client_CVar.cpp b/WoW/Source/Client_CVar.cpp
+index f7f0319f..bb401c1b 100644
+--- a/WoW/Source/Client_CVar.cpp
++++ b/WoW/Source/Client_CVar.cpp
+@@ -599,6 +599,14 @@ static bool AsyncFileReadHandlerTimeoutCallback(CVar* var, const char* oldValue,
+     return static_cast<uint32_t>(SStrToInt(value) - 20) <= 230;
+ }
+ 
++// Custom: asyncFrameBudget applies at once (see AsyncFileReadRegisterCVars)
++static bool AsyncFrameBudgetCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
++    int32_t milliseconds = SStrToInt(value);
++    AsyncFileReadSetFrameBudget(milliseconds > 0 ? milliseconds : 0);
++
++    return true;
++}
++
+ // VERIFY: aabf0f07 manual
+ // OFFSET: 0x00403200
+ bool TimingMethodCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
+@@ -689,6 +697,13 @@ void AsyncFileReadRegisterCVars() {
+     s_cvAsyncThreadSleep = CVar::Register("asyncThreadSleep", "Engine option: Async read thread sleep", 1, "0", AsyncFileReadThreadSleepCallback, CATEGORY_DEBUG, false, nullptr, false);
+     s_cvAsyncHandlerTimeout = CVar::Register("asyncHandlerTimeout", "Engine option: Async read main thread timeout", 1, "100", AsyncFileReadHandlerTimeoutCallback, CATEGORY_DEBUG, false, nullptr, false);
+     AsyncFileReadInitialize(s_cvAsyncThreadSleep->m_intValue, s_cvAsyncHandlerTimeout->m_intValue);
++
++    // Custom: asyncFrameBudget limits the time a frame in play spends finishing loaded files (0 = the original), and
++    // asyncReaders sets how many threads read files from disk (1 = the original; restart to apply). See AsyncFile.cpp.
++    CVar* frameBudget = CVar::Register("asyncFrameBudget", "Most milliseconds a frame in play spends finishing loaded files; the rest wait for the next frame (0: no limit)", 0, "3", AsyncFrameBudgetCallback, CATEGORY_DEBUG, false, nullptr, false);
++    AsyncFileReadSetFrameBudget(frameBudget->m_intValue > 0 ? frameBudget->m_intValue : 0);
++    CVar* readers = CVar::Register("asyncReaders", "Threads reading files from disk, 1 to 8 (restart to apply)", 0, "3", nullptr, CATEGORY_DEBUG, false, nullptr, false);
++    AsyncFileReadAddReaders(readers->m_intValue > 1 ? (readers->m_intValue > 8 ? 7 : readers->m_intValue - 1) : 0);
+ }
+ 
+ // VERIFY: 8ac33977 auto
+diff --git a/WoW/Source/LoadingScreen.cpp b/WoW/Source/LoadingScreen.cpp
+index 6b1fab23..2ce03682 100644
+--- a/WoW/Source/LoadingScreen.cpp
++++ b/WoW/Source/LoadingScreen.cpp
+@@ -13,6 +13,7 @@
+ #include "Engine/Source/Gxu/Gxu.h"
+ #include "Engine/Source/Os/TimeManager.h"
+ #include "Engine/Source/Scrn/Scrn.h"
++#include "Engine/Source/Services/AsyncFile.h"
+ #include "Engine/Source/Services/TextBlock.h"
+ #include "Engine/Source/SoundEngine/SoundEngine.h"
+ #include "Engine/Source/Tempest/C3Spline_CatmullRom.h"
+@@ -642,6 +643,8 @@ static void UpdateProgressBar(int32_t force) {
+ // VERIFY: 805d84ce manual
+ // OFFSET: 0x0040A990
+ static void InitializeProgressBar(bool loadingWorld) {
++    AsyncFileReadSetLoadingScreen(true); // Custom: finish loaded files without the in-play per-frame limit
++
+     if (s_loadingScreenLayer) {
+         ScrnLayerSetFlags(s_loadingScreenLayer, ScrnLayerGetFlags(s_loadingScreenLayer) & ~0x1u);
+     }
+@@ -816,6 +819,8 @@ static void ClearDynamicData() {
+ // VERIFY: 2116833b manual
+ // OFFSET: 0x00409550
+ void LoadingScreenDisable() {
++    AsyncFileReadSetLoadingScreen(false); // Custom: see InitializeProgressBar
++
+     if (s_loadingScreenLayer) {
+         HandleClose(reinterpret_cast<HOBJECT>(s_loadingScreenLayer));
+     }
+diff --git a/WoW/Source/Ui/WorldFrame.cpp b/WoW/Source/Ui/WorldFrame.cpp
+index f52c33b1..51c27e0c 100644
+--- a/WoW/Source/Ui/WorldFrame.cpp
++++ b/WoW/Source/Ui/WorldFrame.cpp
+@@ -1842,9 +1842,57 @@ int32_t CGWorldFrame::ObjectEnumProc(void* param, uint32_t flags, uint64_t guid,
+     return 1;
+ }
+ 
++// Custom: the world pick under the mouse (highlight, cursor shape) traces models triangle by triangle, 0.2-0.5 ms a
++// frame in a crowd. While the mouse stays still, the last pick is used again for up to 1/worldPickRate s. A mouse
++// move, aiming a spell or the mouse coming back over the world picks anew, and a click makes its own pick
++// (SetupDefaultAction), so a click never acts on an older result.
++namespace {
++    struct WorldPickCache {
++        bool m_valid = false;
++        bool m_usedLastFrame = false;
++        C2Vector m_point = { 0.0f, 0.0f };
++        uint32_t m_time = 0;
++        int32_t m_kind = -1;
++        HITTESTRESULT m_hit;
++
++        // Once a frame: a pick not used the frame before is forgotten
++        void NewFrame() {
++            if (!this->m_usedLastFrame) {
++                this->m_valid = false;
++            }
++
++            this->m_usedLastFrame = false;
++        }
++
++        bool Reusable(const C2Vector& point) {
++            static CVar* s_rate = CVar::Lookup("worldPickRate");
++            this->m_usedLastFrame = true;
++            int32_t rate = s_rate ? s_rate->m_intValue : 0;
++
++            if (!this->m_valid || rate <= 0 || Spell_C_IsTargeting() || point.x != this->m_point.x || point.y != this->m_point.y) {
++                return false;
++            }
++
++            return OsGetAsyncTimeMs() - this->m_time < static_cast<uint32_t>(1000 / (rate > 1000 ? 1000 : rate));
++        }
++
++        void Store(const C2Vector& point, int32_t kind, const HITTESTRESULT& hit) {
++            this->m_valid = true;
++            this->m_usedLastFrame = true;
++            this->m_point = point;
++            this->m_time = OsGetAsyncTimeMs();
++            this->m_kind = kind;
++            this->m_hit = hit;
++        }
++    };
++
++    WorldPickCache s_worldPick;
++}
++
+ // VERIFY: 5ab100e2 manual
+ // OFFSET: 0x004FA040
+ void CGWorldFrame::OnLayerUpdate(float elapsedSec) {
++    s_worldPick.NewFrame(); // Custom: see WorldPickCache
+     this->CSimpleFrame::OnLayerUpdate(elapsedSec);
+     CGChatBubbleFrame::OnWorldLayerUpdate();
+ 
+@@ -1869,10 +1917,16 @@ void CGWorldFrame::OnLayerUpdate(float elapsedSec) {
+         }
+ 
+         if (CGNamePlateFrame::GetNamePlateFocus()) {
++            s_worldPick.m_valid = false; // Custom: see WorldPickCache
+             kind = HIT_OBJECT;
+             hit.m_guid = CGNamePlateFrame::GetNamePlateFocus()->m_guid;
++        } else if (s_worldPick.Reusable(ddc)) {
++            // Custom: the mouse hasn't moved and the last pick is recent enough (see WorldPickCache)
++            kind = s_worldPick.m_kind;
++            hit = s_worldPick.m_hit;
+         } else {
+             kind = this->HitTestPoint(ddc.x, ddc.y, 1, &hit);
++            s_worldPick.Store(ddc, kind, hit); // Custom: see WorldPickCache
+         }
+     } else if (focus && (focus->m_layoutFlags & 0x10000)) {
+         lua_State* L = FrameScript_GetContext();
+diff --git a/WoW/Source/WorldClient/Map.cpp b/WoW/Source/WorldClient/Map.cpp
+index b055f192..73834902 100644
+--- a/WoW/Source/WorldClient/Map.cpp
++++ b/WoW/Source/WorldClient/Map.cpp
+@@ -2052,6 +2052,18 @@ void CMap::PreUpdateAreas(bool addToScene) {
+     CiRect rect;
+     memset(&rect, 0, sizeof(rect));
+ 
++    // Custom: on arrival somewhere new (a teleport, a boat or zeppelin) the loop below asked for one tile, waited for
++    // it, then asked for the next: about 20 tiles one after another, all in one frozen frame. Asking for every missing
++    // tile first, nearest first (the same order), lets the readers work through them while the main thread waits for
++    // the first; the loop below then finds them already asked for
++    if (waitForLoad) {
++        for (int32_t i = 0; i < entryCount; i++) {
++            if (!entries[i].m_area->m_fileBuffer) {
++                CMap::LoadArea(entries[i].m_area);
++            }
++        }
++    }
++
+     for (int32_t i = 0; i < entryCount; i++) {
+         CMapArea* area = entries[i].m_area;
+ 

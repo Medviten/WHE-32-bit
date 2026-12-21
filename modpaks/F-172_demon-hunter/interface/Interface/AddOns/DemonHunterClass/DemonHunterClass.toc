@@ -1,0 +1,5 @@
+## Interface: 30300
+## Title: Demon Hunter Class
+## Notes: Class colour and icon for the Demon Hunter (WHE F-172), so the stock frames can show the class
+## Author: Medviten
+DemonHunterClass.lua

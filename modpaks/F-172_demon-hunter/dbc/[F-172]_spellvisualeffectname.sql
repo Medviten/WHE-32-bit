@@ -1,0 +1,36 @@
+-- [F-172] demon-hunter: spellvisualeffectname, generated from the koKR Demon Hunter package by tools/races/dh_class_port.py.
+-- Regenerate it with the tool rather than editing it here.
+
+DELETE FROM `spellvisualeffectname` WHERE `id` IN (30573, 30575, 30576, 30577, 30578, 30579, 30580, 30581, 30582, 30583, 30584, 30585, 30586, 30587, 30588, 30589, 30590, 30591, 30592, 30593, 30594, 30595, 30596, 30597, 30598, 30599, 30600, 30601, 30602, 30603, 30604);
+INSERT INTO `spellvisualeffectname` (`id`, `name`, `file_name`, `area_effect_size`, `scale`, `min_allowed_scale`, `max_allowed_scale`) VALUES
+(30573, 'Hero wings', 'Spells\\HeroRogue\\hr_wings.mdx', 1, 1, 0.01, 100),
+(30575, 'Hero dance swirl', 'Spells\\HeroRogue\\hr_bdswirl.mdx', 1, 1, 0.01, 100),
+(30576, 'Hero dance path', 'Spells\\HeroRogue\\hr_bdpath.mdx', 1, 1, 0.01, 100),
+(30577, 'Hero dance trail', 'Spells\\HeroRogue\\hr_bdtrail.mdx', 0, 1, 0.01, 100),
+(30578, 'Hero dance hit', 'Spells\\HeroRogue\\hr_bdhit.mdx', 1, 1, 0.01, 100),
+(30579, 'Hero eye glow', 'Spells\\HeroRogue\\hr_ebcast.mdx', 1, 1, 0.01, 100),
+(30580, 'Hero eye beam specks', 'Spells\\HeroRogue\\hr_ebchannel.mdx', 1, 1, 0.01, 100),
+(30581, 'Hero eye beam impact', 'Spells\\HeroRogue\\hr_ebimpact.mdx', 1, 1, 0.01, 100),
+(30582, 'Hero eye cone', 'Spells\\HeroRogue\\hr_ebcone.mdx', 1, 1, 0.01, 100),
+(30583, 'Hero meta inferno', 'Spells\\HeroRogue\\hr_mtinf.mdx', 1, 1, 0.01, 100),
+(30584, 'Hero meta chaos hit', 'Spells\\HeroRogue\\hr_mtcbi.mdx', 1, 1, 0.01, 100),
+(30585, 'Hero meta nova', 'Spells\\HeroRogue\\hr_mtnova.mdx', 1, 1, 0.01, 100),
+(30586, 'Hero meta ring', 'Spells\\HeroRogue\\hr_mtring.mdx', 1, 1, 0.01, 100),
+(30587, 'Hero demons bite hit', 'Spells\\HeroRogue\\hr_dbhit.mdx', 1, 1, 0.01, 100),
+(30588, 'Hero chaos strike hit', 'Spells\\HeroRogue\\hr_cshit.mdx', 1, 1, 0.01, 100),
+(30589, 'Hero felblade hit', 'Spells\\HeroRogue\\hr_fbhit.mdx', 1, 1, 0.01, 100),
+(30590, 'Hero hunt wings', 'Spells\\HeroRogue\\hr_hunt_wings.mdx', 1, 1, 0.01, 100),
+(30591, 'Hero hunt charge', 'Spells\\HeroRogue\\hr_hunt_charge.mdx', 1, 1, 0.01, 100),
+(30592, 'Hero hunt hit', 'Spells\\HeroRogue\\hr_hunt_hit.mdx', 1, 1, 0.01, 100),
+(30593, 'Hero retreat ground', 'Spells\\HeroRogue\\hr_vr_base.mdx', 1, 1, 0.01, 100),
+(30594, 'Hero retreat spiral', 'Spells\\HeroRogue\\hr_vr_spiral.mdx', 1, 1, 0.01, 100),
+(30595, 'Hero immolation hands', 'Spells\\HeroRogue\\hr_ia_elbow.mdx', 1, 1, 0.01, 100),
+(30596, 'Hero immolation aura', 'Spells\\HeroRogue\\hr_ia_waist.mdx', 1, 1, 0.01, 100),
+(30597, 'Hero chaos nova', 'Spells\\HeroRogue\\hr_cn_base.mdx', 1, 1.25, 0.01, 100),
+(30598, 'Hero fel spike', 'Spells\\HeroRogue\\hr_fe_spike.mdx', 1, 1, 0.01, 100),
+(30599, 'Hero imprison trap', 'Spells\\HeroRogue\\hr_im_trap.mdx', 1, 0.65, 0.01, 100),
+(30600, 'Hero fel eruption hit', 'Spells\\HeroRogue\\hr_fehit.mdx', 1, 1, 0.01, 100),
+(30601, 'Hero nova target', 'Spells\\Shadow_ImpactDD_Uber_Chest.mdx', 1, 1, 0.01, 100),
+(30602, 'Hero netherwalk', 'Spells\\ShadowDance_State.mdx', 1, 1, 0.01, 100),
+(30603, 'Hero blur', 'Spells\\Purge_Impact_Chest.mdx', 1, 1, 0.01, 100),
+(30604, 'Hero stun', 'Spells\\StunSwirl_State_Head.mdx', 1, 1, 0.01, 100);

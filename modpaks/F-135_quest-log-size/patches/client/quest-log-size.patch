@@ -1,0 +1,1023 @@
+diff --git a/WoW/Source/Object/ObjectClient/GameObject_C.cpp b/WoW/Source/Object/ObjectClient/GameObject_C.cpp
+index bfcf9048..c686e6fe 100644
+--- a/WoW/Source/Object/ObjectClient/GameObject_C.cpp
++++ b/WoW/Source/Object/ObjectClient/GameObject_C.cpp
+@@ -3817,7 +3817,8 @@ int32_t CGGameObject_C::CanHighlight() const {
+         return 0;
+     }
+ 
+-    for (uint32_t i = 0; i < 25; i++) {
++    // Custom: all PLAYER_QUEST_LOG_SLOTS slots (was 25)
++    for (uint32_t i = 0; i < PLAYER_QUEST_LOG_SLOTS; i++) {
+         if (player->GetQuestLogEntry(i)->m_questId == static_cast<uint32_t>(questId)) {
+             return 1;
+         }
+diff --git a/WoW/Source/Object/ObjectClient/Player_C.cpp b/WoW/Source/Object/ObjectClient/Player_C.cpp
+index 5f60a8a2..382912fe 100644
+--- a/WoW/Source/Object/ObjectClient/Player_C.cpp
++++ b/WoW/Source/Object/ObjectClient/Player_C.cpp
+@@ -2810,7 +2810,8 @@ CGPlayer_C::CGPlayer_C(uint32_t time, const CClientObjCreate& create)
+     }
+ 
+     if (this->m_obj->m_guid == ClntObjMgrGetActivePlayer()) {
+-        for (uint32_t i = 0; i < 1002; i++) {
++        // Custom: + PLAYER_EXT_FIELDS lists for the appended fields (extended quest log, quest log size, extended explored zones)
++        for (uint32_t i = 0; i < 1002 + PLAYER_EXT_FIELDS; i++) {
+             new (&this->m_playerLocalMirrorLists[i]) TSList<void>();
+         }
+ 
+@@ -3809,8 +3810,9 @@ int32_t Packet_Group_17(void* param, NETMESSAGE msgId, uint32_t time, CDataStore
+             return 1;
+         }
+ 
+-        for (int32_t i = 0; i < 25; i++) {
+-            PlayerQuestLogEntry* entry = i >= 0 && i <= 25 ? &player->m_player->m_playerQuestLog[i] : nullptr;
++        // Custom: all PLAYER_QUEST_LOG_SLOTS slots (was 25)
++        for (uint32_t i = 0; i < PLAYER_QUEST_LOG_SLOTS; i++) {
++            PlayerQuestLogEntry* entry = player->GetQuestLogEntry(i);
+ 
+             if (entry && entry->m_questId == questId) {
+                 if (entry->m_state & 0x2) {
+@@ -7128,8 +7130,10 @@ int32_t OnUpdateQuest(WOWGUID guid, uint32_t offset, uint32_t count, const void*
+     }
+ 
+     CGQuestLog::Update(1);
+-    uint32_t slot = (offset - 0x28) / sizeof(PlayerQuestLogEntry);
+-    PlayerQuestLogEntry* entry = slot > 25 ? nullptr : &player->m_player->m_playerQuestLog[slot];
++    // Custom: offsets past the stock quest log are extended slots (m_playerQuestLogExt)
++    uint32_t extOffset = offsetof(CGPlayerLocalData, m_playerQuestLogExt);
++    uint32_t slot = offset >= extOffset ? PLAYER_QUEST_LOG_STOCK_SLOTS + (offset - extOffset) / sizeof(PlayerQuestLogEntry) : (offset - 0x28) / sizeof(PlayerQuestLogEntry);
++    PlayerQuestLogEntry* entry = player->GetQuestLogEntry(slot);
+     const PlayerQuestLogEntry* old = static_cast<const PlayerQuestLogEntry*>(value);
+     uint32_t questId = entry->m_questId;
+     WOWGUID none = { 0 };
+@@ -7204,6 +7208,11 @@ void CGPlayer_C::SetActiveMirrorHandlers() {
+         ClntObjMgrSetObjMirrorHandler(this->m_obj->m_guid, ID_PLAYER, i, 20, OnUpdateQuest, nullptr, HANDLER_PRIORITY_NORMAL, 0);
+     }
+ 
++    // Custom: extended quest log slots
++    for (uint32_t i = offsetof(CGPlayerLocalData, m_playerQuestLogExt); i < offsetof(CGPlayerLocalData, m_playerQuestLogExt) + sizeof(CGPlayerLocalData::m_playerQuestLogExt); i += sizeof(PlayerQuestLogEntry)) {
++        ClntObjMgrSetObjMirrorHandler(this->m_obj->m_guid, ID_PLAYER, i, sizeof(PlayerQuestLogEntry), OnUpdateQuest, nullptr, HANDLER_PRIORITY_NORMAL, 0);
++    }
++
+     for (uint32_t i = 0x11B0; i < 0x1214; i += 4) {
+         ClntObjMgrSetObjMirrorHandler(this->m_obj->m_guid, ID_PLAYER, i, 4, ReportDailyQuestsRemaining, nullptr, HANDLER_PRIORITY_NORMAL, 0);
+     }
+@@ -7299,6 +7308,11 @@ void CGPlayer_C::UnsetActiveMirrorHandlers() {
+         ClntObjMgrUnsetObjMirrorHandler(this->m_obj->m_guid, ID_PLAYER, i, OnUpdateQuest, nullptr);
+     }
+ 
++    // Custom: extended quest log slots
++    for (uint32_t i = offsetof(CGPlayerLocalData, m_playerQuestLogExt); i < offsetof(CGPlayerLocalData, m_playerQuestLogExt) + sizeof(CGPlayerLocalData::m_playerQuestLogExt); i += sizeof(PlayerQuestLogEntry)) {
++        ClntObjMgrUnsetObjMirrorHandler(this->m_obj->m_guid, ID_PLAYER, i, OnUpdateQuest, nullptr);
++    }
++
+     for (uint32_t i = 0x11B0; i < 0x1214; i += 4) {
+         ClntObjMgrUnsetObjMirrorHandler(this->m_obj->m_guid, ID_PLAYER, i, ReportDailyQuestsRemaining, nullptr);
+     }
+@@ -12514,8 +12528,9 @@ void CGPlayer_C::CheckForQuestItemLoot(uint32_t itemId, uint32_t count, uint32_t
+         return;
+     }
+ 
+-    for (uint32_t i = 0; i < 25; i++) {
+-        PlayerQuestLogEntry* entry = &this->m_player->m_playerQuestLog[i];
++    // Custom: all PLAYER_QUEST_LOG_SLOTS slots (was 25)
++    for (uint32_t i = 0; i < PLAYER_QUEST_LOG_SLOTS; i++) {
++        PlayerQuestLogEntry* entry = this->GetQuestLogEntry(i);
+ 
+         if (static_cast<int32_t>(entry->m_questId) <= 0 || CGQuestLog::IsQuestExpiredByID(entry->m_questId)) {
+             continue;
+@@ -13447,7 +13462,8 @@ void CGPlayer_C::DestructActivePlayer() {
+         CGGameUI::LeaveWorld();
+     }
+ 
+-    for (uint32_t i = 0; i < 1002; i++) {
++    // Custom: + PLAYER_EXT_FIELDS lists for the appended fields (extended quest log, quest log size, extended explored zones)
++    for (uint32_t i = 0; i < 1002 + PLAYER_EXT_FIELDS; i++) {
+         this->m_playerLocalMirrorLists[i].~TSList<void>();
+     }
+ 
+diff --git a/WoW/Source/Object/Player.cpp b/WoW/Source/Object/Player.cpp
+index a302dc76..41bd7705 100644
+--- a/WoW/Source/Object/Player.cpp
++++ b/WoW/Source/Object/Player.cpp
+@@ -98,6 +98,12 @@ uint32_t CGPlayer::GetSavedIndexFromDataIndex(uint32_t index, uint32_t count, in
+                 return i + sizeof(CGPlayer::s_mirrorFields) / sizeof(CGPlayer::s_mirrorFields[0]);
+             }
+         }
++
++        // Custom: the appended fields (extended quest log, quest log size, extended explored zones) follow the stock local
++    // mirror fields
++        if (index >= 1178 && index < 1178 + PLAYER_EXT_FIELDS) {
++            return index - 1178 + sizeof(CGPlayer::s_mirrorFields) / sizeof(CGPlayer::s_mirrorFields[0]) + sizeof(CGPlayer::s_localMirrorFields) / sizeof(CGPlayer::s_localMirrorFields[0]);
++        }
+     }
+ 
+     return 1178;
+@@ -120,8 +126,15 @@ float CGPlayer::GetDrunknessTurnValue() {
+ // VERIFY: ce82abd2 manual
+ // OFFSET: 0x00546100
+ int32_t CGPlayer::HasZoneExplored(int32_t zone) {
++    // Custom: bits 4096-16383 are in the appended m_playerExploredZonesExt
+     if (static_cast<uint32_t>(zone / 8) >= sizeof(this->m_player->m_playerExploredZones1)) {
+-        return 1;
++        uint32_t byte = static_cast<uint32_t>(zone / 8) - sizeof(this->m_player->m_playerExploredZones1);
++
++        if (byte >= sizeof(this->m_player->m_playerExploredZonesExt)) {
++            return 1;
++        }
++
++        return this->m_player->m_playerExploredZonesExt[byte] & (1 << (zone % 8));
+     }
+ 
+     return this->m_player->m_playerExploredZones1[zone / 8] & (1 << (zone % 8));
+@@ -130,7 +143,8 @@ int32_t CGPlayer::HasZoneExplored(int32_t zone) {
+ // VERIFY: 89fd3c87 auto
+ // OFFSET: 0x004F5530
+ int32_t CGPlayer::TotalFields() {
+-    return CGUnit::TotalFields() + 1043;
++    // Custom: + the appended fields (extended quest log, quest log size, extended explored zones)
++    return CGUnit::TotalFields() + 1043 + PLAYER_EXT_FIELDS;
+ }
+ 
+ // VERIFY: f3b17437 auto
+@@ -170,9 +184,15 @@ bool CGPlayer::HasAuraVision(uint8_t vision) {
+ // VERIFY: d70d997f manual
+ // OFFSET: 0x005E0870
+ PlayerQuestLogEntry* CGPlayer::GetQuestLogEntry(uint32_t slot) {
+-    if (slot > 25) {
++    // Custom: slots 25-254 live in m_playerQuestLogExt and exist only on the active player (callers looking at other
++    // players stop at PLAYER_QUEST_LOG_STOCK_SLOTS). The stock check was slot > 25.
++    if (slot >= PLAYER_QUEST_LOG_SLOTS) {
+         return nullptr;
+     }
+ 
++    if (slot >= PLAYER_QUEST_LOG_STOCK_SLOTS) {
++        return &this->m_player->m_playerQuestLogExt[slot - PLAYER_QUEST_LOG_STOCK_SLOTS];
++    }
++
+     return &this->m_player->m_playerQuestLog[slot];
+ }
+diff --git a/WoW/Source/Object/Player.h b/WoW/Source/Object/Player.h
+index dff9dafa..7a7a3b62 100644
+--- a/WoW/Source/Object/Player.h
++++ b/WoW/Source/Object/Player.h
+@@ -8,6 +8,22 @@
+ 
+ class CGPlayerLocalData;
+ 
++// Custom: the quest log holds 255 quests instead of 25. Slots 0-24 keep their stock fields (PLAYER_QUEST_LOG_1_1..25_5);
++// slots 25-254 are appended after the stock player fields (m_playerQuestLogExt, PLAYER_QUEST_LOG_EXT_1_1 on the
++// server) so no stock field index moves. The extra slots are private: only the active player has them.
++static constexpr uint32_t PLAYER_QUEST_LOG_STOCK_SLOTS = 25;
++static constexpr uint32_t PLAYER_QUEST_LOG_SLOTS = 255;
++static constexpr uint32_t PLAYER_QUEST_LOG_EXT_FIELDS = (PLAYER_QUEST_LOG_SLOTS - PLAYER_QUEST_LOG_STOCK_SLOTS) * 5;
++// Custom: 512 explored-zone words (16384 area bits) instead of 128. Words 0-127 keep the stock field
++// (m_playerExploredZones1, PLAYER_EXPLORED_ZONES_1); words 128-511 are appended (m_playerExploredZonesExt,
++// PLAYER_EXPLORED_ZONES_EXT_1 on the server), private like the extended quest log
++static constexpr uint32_t PLAYER_EXPLORED_ZONES_STOCK_FIELDS = 128;
++static constexpr uint32_t PLAYER_EXPLORED_ZONES_FIELDS = 512;
++static constexpr uint32_t PLAYER_EXPLORED_ZONES_EXT_FIELDS = PLAYER_EXPLORED_ZONES_FIELDS - PLAYER_EXPLORED_ZONES_STOCK_FIELDS;
++// Custom: all fields appended after the stock player fields: the extended quest log, m_playerQuestLogSize, the
++// extended explored zones and m_playerExtPad
++static constexpr uint32_t PLAYER_EXT_FIELDS = PLAYER_QUEST_LOG_EXT_FIELDS + 1 + PLAYER_EXPLORED_ZONES_EXT_FIELDS + 1;
++
+ struct PlayerQuestLogEntry {
+     /* 0000 */ uint32_t m_questId;
+     /* 0004 */ uint32_t m_state;
+@@ -128,6 +144,14 @@ class CGPlayerLocalData : public CGPlayerData {
+     /* 1248 */ uint32_t m_playerFieldGlyphs1 [6];
+     /* 1260 */ uint32_t m_playerGlyphsEnabled;
+     /* 1264 */ uint32_t m_playerPetSpellPower;
++    // Custom: quest log slots 25-254 (see PLAYER_QUEST_LOG_SLOTS)
++    /* 1268 */ PlayerQuestLogEntry m_playerQuestLogExt [PLAYER_QUEST_LOG_SLOTS - PLAYER_QUEST_LOG_STOCK_SLOTS];
++    // Custom: the server's Quests.LogSize (0 from a server without it), for GetQuestLogCapacity()
++    /* 2460 */ uint32_t m_playerQuestLogSize;
++    // Custom: explored-zone words 128-511 (see PLAYER_EXPLORED_ZONES_FIELDS)
++    /* 2464 */ uint8_t m_playerExploredZonesExt [PLAYER_EXPLORED_ZONES_EXT_FIELDS * 4];
++    // Custom: keeps the size a multiple of 8 (WOWGUID members align the struct to 8), so it matches the field count
++    /* 2A64 */ uint32_t m_playerExtPad;
+ };
+ 
+ #endif
+diff --git a/WoW/Source/ObjectMgrClient/Mirror.cpp b/WoW/Source/ObjectMgrClient/Mirror.cpp
+index e87e2e55..fad5fdf8 100644
+--- a/WoW/Source/ObjectMgrClient/Mirror.cpp
++++ b/WoW/Source/ObjectMgrClient/Mirror.cpp
+@@ -154,7 +154,7 @@ CGFieldDescriptor UNIT_DESCRIPTORS[89] = {
+ };
+ 
+ // STATIC: 0xAC66D8
+-CGFieldDescriptor PLAYER_DESCRIPTORS[215] = {
++CGFieldDescriptor PLAYER_DESCRIPTORS[218] = { // Custom: + PLAYER_QUEST_LOG_EXT, PLAYER_QUEST_LOG_SIZE, PLAYER_EXPLORED_ZONES_EXT (was 215)
+     { "PLAYER_DUEL_ARBITER", 0, 2, 4, 0x1 },
+     { "PLAYER_FLAGS", 2, 1, 1, 0x1 },
+     { "PLAYER_GUILDID", 3, 1, 1, 0x1 },
+@@ -370,6 +370,9 @@ CGFieldDescriptor PLAYER_DESCRIPTORS[215] = {
+     { "PLAYER_FIELD_GLYPHS_1", 1170, 6, 1, 0x2 },
+     { "PLAYER_GLYPHS_ENABLED", 1176, 1, 1, 0x2 },
+     { "PLAYER_PET_SPELL_POWER", 1177, 1, 1, 0x2 },
++    { "PLAYER_QUEST_LOG_EXT", 1178, PLAYER_QUEST_LOG_EXT_FIELDS, 1, 0x2 }, // Custom: quest log slots 25-254
++    { "PLAYER_QUEST_LOG_SIZE", 1178 + PLAYER_QUEST_LOG_EXT_FIELDS, 1, 1, 0x2 }, // Custom: Quests.LogSize
++    { "PLAYER_EXPLORED_ZONES_EXT", 1178 + PLAYER_QUEST_LOG_EXT_FIELDS + 1, PLAYER_EXPLORED_ZONES_EXT_FIELDS, 5, 0x2 }, // Custom: explored-zone words 128-511
+ };
+ 
+ // STATIC: 0xAC77A8
+diff --git a/WoW/Source/ObjectMgrClient/Mirror.h b/WoW/Source/ObjectMgrClient/Mirror.h
+index 7360dcf5..89cb4eaa 100644
+--- a/WoW/Source/ObjectMgrClient/Mirror.h
++++ b/WoW/Source/ObjectMgrClient/Mirror.h
+@@ -24,7 +24,7 @@ extern CGFieldDescriptor OBJECT_DISCRIPTORS[5];
+ extern CGFieldDescriptor ITEM_DESCRIPTORS[38];
+ extern CGFieldDescriptor CONTAINER_DESCRIPTORS[3];
+ extern CGFieldDescriptor UNIT_DESCRIPTORS[89];
+-extern CGFieldDescriptor PLAYER_DESCRIPTORS[215];
++extern CGFieldDescriptor PLAYER_DESCRIPTORS[218]; // Custom: was 215
+ extern CGFieldDescriptor GAMEOBJECT_DESCRIPTORS[8];
+ extern CGFieldDescriptor DYNAMICOBJECT_DESCRIPTORS[5];
+ extern CGFieldDescriptor CORPSE_DESCRIPTORS[10];
+diff --git a/WoW/Source/ObjectMgrClient/ObjectMgrClient.cpp b/WoW/Source/ObjectMgrClient/ObjectMgrClient.cpp
+index 5489e570..d609c778 100644
+--- a/WoW/Source/ObjectMgrClient/ObjectMgrClient.cpp
++++ b/WoW/Source/ObjectMgrClient/ObjectMgrClient.cpp
+@@ -39,8 +39,14 @@ static thread_local ObjectMgr* s_curMgr;
+ // STATIC: 0x00B4B014
+ static ObjectMgr* s_savedObjMgr;
+ 
++// Custom: the active player has PLAYER_EXT_FIELDS more fields than stock (1326) for the 255-slot quest log, its size
++// and the extended explored zones, which takes the update mask past the stock 42 blocks
++static constexpr uint32_t ACTIVE_PLAYER_DWORDS = 1326 + PLAYER_EXT_FIELDS;
++static constexpr uint32_t MAX_DIRTY_MASK_BLOCKS = (ACTIVE_PLAYER_DWORDS + 31) / 32;
++static_assert(ACTIVE_PLAYER_DWORDS * sizeof(uint32_t) == sizeof(CGObjectData) + sizeof(CGUnitData) + sizeof(CGPlayerLocalData), "active player field count");
++
+ // STATIC: 0x00B4B020
+-static TSList<CMirrorHandler, TSGetLink<CMirrorHandler> > s_typeMirrorHandlers[NUM_CLIENT_OBJECT_TYPES][1326];
++static TSList<CMirrorHandler, TSGetLink<CMirrorHandler> > s_typeMirrorHandlers[NUM_CLIENT_OBJECT_TYPES][ACTIVE_PLAYER_DWORDS];
+ 
+ // STATIC: 0x00B4AFF4
+ static uint32_t s_objHeapIds[NUM_CLIENT_OBJECT_TYPES];
+@@ -55,7 +61,7 @@ static const char* s_objNames[NUM_CLIENT_OBJECT_TYPES] = { "CGObject_C", "CGItem
+ static const uint32_t s_objHeapSize[NUM_CLIENT_OBJECT_TYPES] = { 0, 512, 32, 64, 64, 64, 32, 32 };
+ 
+ // STATIC: 0x00AC3D04
+-static const uint32_t s_objDwordCount[NUM_CLIENT_OBJECT_TYPES] = { 0x6, 0x40, 0x8A, 0x94, 0x52E, 0x12, 0xC, 0x24 };
++static const uint32_t s_objDwordCount[NUM_CLIENT_OBJECT_TYPES] = { 0x6, 0x40, 0x8A, 0x94, ACTIVE_PLAYER_DWORDS, 0x12, 0xC, 0x24 }; // Custom: player was 0x52E
+ 
+ // STATIC: 0x00B6A160
+ uint32_t s_objTotalSize[NUM_CLIENT_OBJECT_TYPES] = {
+@@ -476,7 +482,7 @@ static uint32_t GetNumDwordBlocks(uint32_t type, WOWGUID guid) {
+         }
+ 
+         case HEIR_TYPE_PLAYER: {
+-            return guid == ClntObjMgrGetActivePlayer() ? 1326 : 324;
++            return guid == ClntObjMgrGetActivePlayer() ? ACTIVE_PLAYER_DWORDS : 324; // Custom: was 1326
+         }
+ 
+         case HEIR_TYPE_GAMEOBJECT: {
+@@ -504,7 +510,8 @@ static int32_t ExtractDirtyMasks(CDataStore* msg, uint8_t* blockCount, uint32_t*
+     msg->Get(count);
+     *blockCount = count;
+ 
+-    if (count > 42) {
++    // Custom: was 42 blocks
++    if (count > MAX_DIRTY_MASK_BLOCKS) {
+         return 0;
+     }
+ 
+@@ -514,8 +521,8 @@ static int32_t ExtractDirtyMasks(CDataStore* msg, uint8_t* blockCount, uint32_t*
+         msg->Get(masks[i]);
+     }
+ 
+-    if (i < 42) {
+-        memset(&masks[i], 0, sizeof(uint32_t) * (42 - i));
++    if (i < MAX_DIRTY_MASK_BLOCKS) {
++        memset(&masks[i], 0, sizeof(uint32_t) * (MAX_DIRTY_MASK_BLOCKS - i));
+     }
+ 
+     return 1;
+@@ -524,7 +531,7 @@ static int32_t ExtractDirtyMasks(CDataStore* msg, uint8_t* blockCount, uint32_t*
+ // VERIFY: 3918bd3a manual
+ // OFFSET: 0x004D3F80
+ static int32_t SkipPartialObjectUpdate(CDataStore* msg) {
+-    uint32_t masks[42];
++    uint32_t masks[MAX_DIRTY_MASK_BLOCKS]; // Custom: was 42
+     uint8_t blockCount;
+ 
+     if (!ExtractDirtyMasks(msg, &blockCount, masks)) {
+@@ -799,7 +806,7 @@ static void ExpireOldObjects(uint32_t expireTime, OBJECT_TYPE_ID typeId) {
+ // OFFSET: 0x004D4930
+ CGObject_C* ClntObjMgrAllocObject(OBJECT_TYPE_ID typeId, WOWGUID guid) {
+     if (guid == ClntObjMgrGetActivePlayer()) {
+-        return static_cast<CGObject_C*>(SMemAlloc(sizeof(CGPlayer_C) + s_objDwordCount[ID_PLAYER] * sizeof(uint32_t) + CGPlayer::TotalFields() * sizeof(uint32_t) + 1002 * sizeof(TSList<void>), __FILE__, __LINE__, 0));
++        return static_cast<CGObject_C*>(SMemAlloc(sizeof(CGPlayer_C) + s_objDwordCount[ID_PLAYER] * sizeof(uint32_t) + CGPlayer::TotalFields() * sizeof(uint32_t) + (1002 + PLAYER_EXT_FIELDS) * sizeof(TSList<void>), __FILE__, __LINE__, 0));
+     }
+ 
+     ExpireOldObjects(10000, typeId);
+@@ -912,7 +919,7 @@ static int32_t LinkPendingNodes(TSExplicitList<CMirrorHandler, offsetof(CMirrorH
+ // VERIFY: 5cf2342e manual
+ // OFFSET: 0x004D53C0
+ static int32_t FillInPartialObjectData(CGObject_C* object, WOWGUID guid, CDataStore* msg, bool skipMirrorUpdate, bool zeroFillAbsent) {
+-    uint32_t masks[42];
++    uint32_t masks[MAX_DIRTY_MASK_BLOCKS]; // Custom: was 42
+     uint8_t blockCount;
+ 
+     if (!ExtractDirtyMasks(msg, &blockCount, masks)) {
+@@ -977,7 +984,7 @@ static int32_t CallMirrorHandlers(CDataStore* msg, bool postInit, WOWGUID guid)
+         return SkipPartialObjectUpdate(msg);
+     }
+ 
+-    uint32_t masks[42];
++    uint32_t masks[MAX_DIRTY_MASK_BLOCKS]; // Custom: was 42
+     uint8_t blockCount;
+ 
+     if (!ExtractDirtyMasks(msg, &blockCount, masks)) {
+@@ -1043,7 +1050,7 @@ static void ClearMirrorLists(CGObject_C* object) {
+             FreeMirrorHandlers(player->m_playerMirrorLists, 176);
+ 
+             if (player->IsActivePlayer()) {
+-                FreeMirrorHandlers(player->m_playerLocalMirrorLists, 1002);
++                FreeMirrorHandlers(player->m_playerLocalMirrorLists, 1002 + PLAYER_EXT_FIELDS);
+             }
+         }
+ 
+@@ -1128,7 +1135,7 @@ void ClntObjMgrUnsetObjMirrorHandler(WOWGUID guid, OBJECT_TYPE_ID typeId, uint32
+ // OFFSET: 0x004D5C80
+ void ClntObjMgrDestroyShared() {
+     for (uint32_t typeId = 0; typeId < NUM_CLIENT_OBJECT_TYPES; typeId++) {
+-        for (uint32_t i = 0; i < 1326; i++) {
++        for (uint32_t i = 0; i < ACTIVE_PLAYER_DWORDS; i++) { // Custom: was 1326
+             TSList<CMirrorHandler, TSGetLink<CMirrorHandler> >* list = &s_typeMirrorHandlers[typeId][i];
+ 
+             for (CMirrorHandler* handler = list->Head(); handler; handler = list->Head()) {
+diff --git a/WoW/Source/Ui/QuestLog.cpp b/WoW/Source/Ui/QuestLog.cpp
+index db897ec9..3e522714 100644
+--- a/WoW/Source/Ui/QuestLog.cpp
++++ b/WoW/Source/Ui/QuestLog.cpp
+@@ -39,7 +39,7 @@
+ #include "WoW/Source/DB/Rec/WorldMapAreaRec.h"
+ 
+ // STATIC: 0x00C23618
+-int32_t CGQuestLog::m_sortTypes[25];
++int32_t CGQuestLog::m_sortTypes[PLAYER_QUEST_LOG_SLOTS]; // Custom: was 25
+ 
+ // STATIC: 0x00C23AD4
+ uint32_t CGQuestLog::m_numSortTypes;
+@@ -72,7 +72,7 @@ static const int32_t s_questGreenRange[20] = { 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 8,
+ QuestWatch CGQuestLog::m_questWatches[25];
+ 
+ // STATIC: 0x00C237B0
+-QuestLogEntry CGQuestLog::m_quests[50];
++QuestLogEntry CGQuestLog::m_quests[2 * PLAYER_QUEST_LOG_SLOTS]; // Custom: was 50
+ 
+ // STATIC: 0x00C23AE4
+ uint32_t CGQuestLog::m_numShownQuests;
+@@ -93,7 +93,7 @@ int32_t CGQuestLog::m_nextQuestUpdate;
+ static CVar* s_cvPOIShiftComplete;
+ 
+ // STATIC: 0x00C23B00
+-QuestPOIInfo CGQuestLog::m_questPOIs[25];
++QuestPOIInfo CGQuestLog::m_questPOIs[PLAYER_QUEST_LOG_SLOTS]; // Custom: was 25
+ 
+ // VERIFY: 45bd143e manual
+ // OFFSET: 0x005E6FA0
+@@ -147,7 +147,7 @@ void CGQuestLog::InitializeGame() {
+     CGQuestLog::m_timeOffset = 0;
+     CGQuestLog::m_nextQuestUpdate = 0;
+ 
+-    for (uint32_t i = 0; i < 25; i++) {
++    for (uint32_t i = 0; i < PLAYER_QUEST_LOG_SLOTS; i++) { // Custom: was 25
+         QuestPOIInfo* poi = &CGQuestLog::m_questPOIs[i];
+         poi->m_questId = 0;
+         poi->m_iconMapId = 0;
+@@ -300,7 +300,7 @@ int32_t CGQuestLog::IsQuestFailed(uint32_t index) {
+ // VERIFY: 1f30d3fb manual
+ // OFFSET: 0x005DEEB0
+ int32_t CGQuestLog::GetQuestIndex(int32_t questId) {
+-    for (int32_t i = 0; i < 50; i++) {
++    for (int32_t i = 0; i < static_cast<int32_t>(sizeof(CGQuestLog::m_quests) / sizeof(CGQuestLog::m_quests[0])); i++) { // Custom: was 50
+         if (!CGQuestLog::m_quests[i].m_isHeader && CGQuestLog::m_quests[i].m_questId == questId) {
+             return i + 1;
+         }
+@@ -323,7 +323,7 @@ int32_t CGQuestLog::IsQuestCompleteEx(uint32_t index, int32_t a2) {
+     }
+ 
+     int32_t slot = CGQuestLog::m_quests[index].m_logSlot;
+-    PlayerQuestLogEntry* entry = slot >= 0 && slot <= 25 ? &player->m_player->m_playerQuestLog[slot] : nullptr;
++    PlayerQuestLogEntry* entry = player->GetQuestLogEntry(static_cast<uint32_t>(slot)); // Custom: extended quest log
+     WOWGUID none = { 0 };
+     QuestCache* quest = g_questDBCache.GetRecord(CGQuestLog::m_quests[index].m_questId, none, QuestQueryCallback, nullptr, false);
+ 
+@@ -400,7 +400,7 @@ bool CGQuestLog::HasNoObjectives(uint32_t index) {
+     }
+ 
+     int32_t slot = CGQuestLog::m_quests[index].m_logSlot;
+-    PlayerQuestLogEntry* entry = static_cast<uint32_t>(slot) <= 25 ? &player->m_player->m_playerQuestLog[slot] : nullptr;
++    PlayerQuestLogEntry* entry = player->GetQuestLogEntry(static_cast<uint32_t>(slot)); // Custom: extended quest log
+     WOWGUID none = { 0 };
+     QuestCache* quest = g_questDBCache.GetRecord(CGQuestLog::m_quests[index].m_questId, none, QuestQueryCallback, nullptr, false);
+ 
+@@ -447,7 +447,7 @@ void CGQuestLog::AbandonSelectedQuest() {
+         return;
+     }
+ 
+-    for (int32_t i = 0; i < 50; i++) {
++    for (int32_t i = 0; i < static_cast<int32_t>(sizeof(CGQuestLog::m_quests) / sizeof(CGQuestLog::m_quests[0])); i++) { // Custom: was 50
+         if (!CGQuestLog::m_quests[i].m_isHeader && CGQuestLog::m_quests[i].m_questId == CGQuestLog::m_abandonQuest) {
+             CGPlayer_C::QuestLogRemoveQuest(static_cast<uint8_t>(CGQuestLog::m_quests[i].m_logSlot));
+             return;
+@@ -527,13 +527,13 @@ int32_t CGQuestLog::AddQuestWatch(int32_t questId, int32_t duration) {
+     int32_t now = static_cast<int32_t>(time(nullptr));
+     int32_t i;
+ 
+-    for (i = 0; i < 50; i++) {
++    for (i = 0; i < static_cast<int32_t>(sizeof(CGQuestLog::m_quests) / sizeof(CGQuestLog::m_quests[0])); i++) { // Custom: was 50
+         if (!CGQuestLog::m_quests[i].m_isHeader && CGQuestLog::m_quests[i].m_questId == questId) {
+             break;
+         }
+     }
+ 
+-    if (i >= 50) {
++    if (i >= static_cast<int32_t>(sizeof(CGQuestLog::m_quests) / sizeof(CGQuestLog::m_quests[0]))) {
+         return now;
+     }
+ 
+@@ -659,7 +659,7 @@ uint32_t IsDailyQuest(int32_t index) {
+ // VERIFY: d701767c manual
+ // OFFSET: 0x005DEEE0
+ bool CGQuestLog::GetQuestPOIIcon(int32_t questId, bool* complete, int32_t* mapId, uint32_t* mapFloor, int32_t* x, int32_t* y, int32_t* objective) {
+-    for (uint32_t i = 0; i < 25; i++) {
++    for (uint32_t i = 0; i < PLAYER_QUEST_LOG_SLOTS; i++) { // Custom: was 25
+         QuestPOIInfo* poi = &CGQuestLog::m_questPOIs[i];
+ 
+         if (poi->m_questId == questId) {
+@@ -818,6 +818,13 @@ int32_t Packet_SMSG_QUERY_TIME_RESPONSE(void* param, NETMESSAGE msgId, uint32_t
+     return 1;
+ }
+ 
++// Custom: questLogCollapseFilter has one bit per header for the first 25 headers; with the 255-slot quest log there
++// can be more, and those stay expanded (shortcut: collapse state is not saved past 25 headers; move it out of the
++// CVar bitmask if that matters).
++static int32_t CollapseBit(uint32_t sortIndex) {
++    return sortIndex < 25 ? 1 << sortIndex : 0;
++}
++
+ // VERIFY: f903a683 manual
+ // OFFSET: 0x005E08F0
+ static int32_t QSortQuestLogEntries(const void* a, const void* b) {
+@@ -835,36 +842,37 @@ static int32_t QSortQuestLogEntries(const void* a, const void* b) {
+     uint32_t i;
+ 
+     if (headerA) {
+-        for (i = 0; i < 25 && CGQuestLog::m_sortTypes[i] != idA; i++) {
++        for (i = 0; i < PLAYER_QUEST_LOG_SLOTS && CGQuestLog::m_sortTypes[i] != idA; i++) {
+         }
+     } else {
+         if (!questA) {
+             return 0;
+         }
+ 
+-        for (i = 0; i < 25 && CGQuestLog::m_sortTypes[i] != static_cast<int32_t>(questA->m_areaIdOrSortId); i++) {
++        for (i = 0; i < PLAYER_QUEST_LOG_SLOTS && CGQuestLog::m_sortTypes[i] != static_cast<int32_t>(questA->m_areaIdOrSortId); i++) {
+         }
+     }
+ 
+-    if (i < 25) {
++    // Custom: sort type searches cover PLAYER_QUEST_LOG_SLOTS (were 25)
++    if (i < PLAYER_QUEST_LOG_SLOTS) {
+         sortA = i;
+     }
+ 
+     if (headerB) {
+-        for (i = 0; i < 25 && CGQuestLog::m_sortTypes[i] != idB; i++) {
++        for (i = 0; i < PLAYER_QUEST_LOG_SLOTS && CGQuestLog::m_sortTypes[i] != idB; i++) {
+         }
+     } else {
+         if (!questB) {
+             return 0;
+         }
+ 
+-        for (i = 0; i < 25 && CGQuestLog::m_sortTypes[i] != static_cast<int32_t>(questB->m_areaIdOrSortId); i++) {
++        for (i = 0; i < PLAYER_QUEST_LOG_SLOTS && CGQuestLog::m_sortTypes[i] != static_cast<int32_t>(questB->m_areaIdOrSortId); i++) {
+         }
+     }
+ 
+-    sortB = i < 25 ? i : 0;
+-    int32_t hiddenA = !headerA && sortA < 25 && !((1 << sortA) & s_cvQuestLogCollapseFilter->m_intValue);
+-    int32_t hiddenB = !headerB && sortB < 25 && !((1 << sortB) & s_cvQuestLogCollapseFilter->m_intValue);
++    sortB = i < PLAYER_QUEST_LOG_SLOTS ? i : 0;
++    int32_t hiddenA = !headerA && sortA < 25 && !(CollapseBit(sortA) & s_cvQuestLogCollapseFilter->m_intValue);
++    int32_t hiddenB = !headerB && sortB < 25 && !(CollapseBit(sortB) & s_cvQuestLogCollapseFilter->m_intValue);
+ 
+     if (hiddenA) {
+         if (hiddenB) {
+@@ -924,7 +932,7 @@ void CGQuestLog::FilterAndSortQuests() {
+ 
+         uint32_t sortId = GetQuestSortId(i);
+ 
+-        if (sortId < 25 && !((1 << sortId) & s_cvQuestLogCollapseFilter->m_intValue)) {
++        if (sortId < 25 && !(CollapseBit(sortId) & s_cvQuestLogCollapseFilter->m_intValue)) {
+             CGQuestLog::m_numShownQuests--;
+         }
+     }
+@@ -947,7 +955,7 @@ void CGQuestLog::CollapseHeader(uint32_t index, int32_t collapse) {
+         }
+ 
+         int32_t filter = s_cvQuestLogCollapseFilter->m_intValue;
+-        int32_t bit = 1 << i;
++        int32_t bit = CollapseBit(i);
+         s_cvQuestLogCollapseFilter->Set(collapse ? filter & ~bit : filter | bit, true, false, false, true);
+     } else {
+         s_cvQuestLogCollapseFilter->Set((collapse != 0) - 1, true, false, false, true);
+@@ -1029,7 +1037,7 @@ bool CGQuestLog::HasQuestPOI(int32_t questId) {
+         return false;
+     }
+ 
+-    for (uint32_t i = 0; i < 25; i++) {
++    for (uint32_t i = 0; i < PLAYER_QUEST_LOG_SLOTS; i++) { // Custom: was 25
+         if (CGQuestLog::m_questPOIs[i].m_questId == questId) {
+             return true;
+         }
+@@ -1063,7 +1071,7 @@ void CGQuestLog::Update(int32_t a1) {
+     for (uint32_t i = 0; i < CGQuestLog::m_numSortTypes; i++) {
+         oldSortTypes[i] = CGQuestLog::m_sortTypes[i];
+ 
+-        if ((1 << i) & filter) {
++        if (CollapseBit(i) & filter) {
+             oldSortTypes[i] = -oldSortTypes[i];
+         }
+     }
+@@ -1074,11 +1082,11 @@ void CGQuestLog::Update(int32_t a1) {
+     CGQuestLog::m_numSortTypes = 0;
+     s_questCallbackCount = 0;
+     int32_t numUnknown = 0;
+-    int32_t unknown[25] = { 0 };
++    int32_t unknown[PLAYER_QUEST_LOG_SLOTS] = { 0 }; // Custom: was 25
+     int32_t timeOffset = CGQuestLog::m_timeOffset;
+ 
+-    for (uint32_t slot = 0; slot < 25; slot++) {
+-        PlayerQuestLogEntry* entry = slot > 25 ? nullptr : &player->m_player->m_playerQuestLog[slot];
++    for (uint32_t slot = 0; slot < PLAYER_QUEST_LOG_SLOTS; slot++) { // Custom: was 25
++        PlayerQuestLogEntry* entry = player->GetQuestLogEntry(slot);
+         int32_t questId = entry->m_questId;
+ 
+         if (questId <= 0) {
+@@ -1130,18 +1138,18 @@ void CGQuestLog::Update(int32_t a1) {
+ 
+         for (j = 0; j < numOldSortTypes; j++) {
+             if (oldSortTypes[j] == CGQuestLog::m_sortTypes[i]) {
+-                filter &= ~(1 << i);
++                filter &= ~CollapseBit(i);
+                 break;
+             }
+ 
+             if (oldSortTypes[j] == -CGQuestLog::m_sortTypes[i]) {
+-                filter |= 1 << i;
++                filter |= CollapseBit(i);
+                 break;
+             }
+         }
+ 
+         if (j >= numOldSortTypes) {
+-            filter |= 1 << i;
++            filter |= CollapseBit(i);
+         }
+     }
+ 
+@@ -1180,7 +1188,7 @@ void CGQuestLog::Update(int32_t a1) {
+         msg.Put(static_cast<uint32_t>(CMSG_QUEST_POI_QUERY));
+         msg.Put(static_cast<uint32_t>(numUnknown));
+ 
+-        for (uint32_t i = 0; i < 25; i++) {
++        for (uint32_t i = 0; i < PLAYER_QUEST_LOG_SLOTS; i++) { // Custom: was 25
+             if (unknown[i]) {
+                 msg.Put(static_cast<uint32_t>(unknown[i]));
+             }
+@@ -1312,8 +1320,8 @@ int32_t CGQuestLog::IsOnQuest(int32_t questId) {
+         return 0;
+     }
+ 
+-    for (uint32_t slot = 0; slot < 25; slot++) {
+-        PlayerQuestLogEntry* entry = slot > 25 ? nullptr : &player->m_player->m_playerQuestLog[slot];
++    for (uint32_t slot = 0; slot < PLAYER_QUEST_LOG_SLOTS; slot++) { // Custom: was 25
++        PlayerQuestLogEntry* entry = player->GetQuestLogEntry(slot);
+ 
+         if (entry && entry->m_questId && static_cast<int32_t>(entry->m_questId) == questId) {
+             return 1;
+@@ -1366,7 +1374,7 @@ int32_t CGQuestLog::GetQuestLeaderBoardByID(int32_t questId, QuestLogLeaderBoard
+ 
+     WOWGUID none = { 0 };
+     QuestCache* quest = g_questDBCache.GetRecord(questId, none, params->m_questCallback, params->m_param, false);
+-    PlayerQuestLogEntry* entry = static_cast<uint32_t>(slot) > 25 ? nullptr : &player->m_player->m_playerQuestLog[slot];
++    PlayerQuestLogEntry* entry = player->GetQuestLogEntry(static_cast<uint32_t>(slot)); // Custom: extended quest log
+ 
+     if (!quest || (params->m_requireLogEntry && !entry)) {
+         return 0;
+@@ -1637,7 +1645,7 @@ int32_t CGQuestLog::GetQuestLogItemDropByID(int32_t questId, QuestLogLeaderBoard
+ 
+     WOWGUID none = { 0 };
+     QuestCache* quest = g_questDBCache.GetRecord(questId, none, params->m_questCallback, params->m_param, false);
+-    PlayerQuestLogEntry* entry = static_cast<uint32_t>(slot) > 25 ? nullptr : &player->m_player->m_playerQuestLog[slot];
++    PlayerQuestLogEntry* entry = player->GetQuestLogEntry(static_cast<uint32_t>(slot)); // Custom: extended quest log
+ 
+     if (!quest || (params->m_requireLogEntry && !entry)) {
+         return 0;
+@@ -1713,9 +1721,7 @@ int32_t CGQuestLog::GetQuestLeaderBoardForObject(int32_t questId, int32_t object
+     if (index >= 0 && index < CGQuestLog::m_numQuest && !CGQuestLog::m_quests[index].m_isHeader) {
+         uint32_t slot = CGQuestLog::m_quests[index].m_logSlot;
+ 
+-        if (slot <= 25) {
+-            entry = &player->m_player->m_playerQuestLog[slot];
+-        }
++        entry = player->GetQuestLogEntry(slot); // Custom: extended quest log
+     }
+ 
+     if (!quest || !entry) {
+@@ -1784,7 +1790,7 @@ int32_t CGQuestLog::FindOrFreePOISlot(int32_t questId) {
+         return -1;
+     }
+ 
+-    for (int32_t i = 0; i < 25; i++) {
++    for (int32_t i = 0; i < static_cast<int32_t>(PLAYER_QUEST_LOG_SLOTS); i++) { // Custom: was 25
+         QuestPOIInfo* poi = &CGQuestLog::m_questPOIs[i];
+ 
+         if (poi->m_questId == questId) {
+@@ -1822,7 +1828,7 @@ void CGQuestLog::HandlePOIQueryResponse(CDataStore* msg) {
+         uint32_t slot = CGQuestLog::FindOrFreePOISlot(questId);
+         QuestPOIInfo* poi = nullptr;
+ 
+-        if (!known && slot <= 24) {
++        if (!known && slot < PLAYER_QUEST_LOG_SLOTS) { // Custom: was <= 24
+             poi = &CGQuestLog::m_questPOIs[slot];
+             poi->m_questId = questId;
+             poi->m_blobs.SetCount(numBlobs);
+@@ -2061,7 +2067,7 @@ int32_t CGQuestLog::UpdateAllQuestPOI() {
+ 
+     int32_t visible = 0;
+ 
+-    for (uint32_t i = 0; i < 25; i++) {
++    for (uint32_t i = 0; i < PLAYER_QUEST_LOG_SLOTS; i++) { // Custom: was 25
+         QuestPOIInfo& poi = CGQuestLog::m_questPOIs[i];
+         poi.m_objectiveMask = CGQuestLog::ComputeBlobQuestObjectives(poi.m_questId);
+         poi.m_visible = 0;
+@@ -2105,7 +2111,7 @@ int32_t CGQuestLog::UpdateAllQuestPOI() {
+ void CGQuestLog::ShutdownGame() {
+     ClientServices::ClearMessageHandler(SMSG_QUERY_TIME_RESPONSE);
+ 
+-    for (uint32_t i = 0; i < 25; i++) {
++    for (uint32_t i = 0; i < PLAYER_QUEST_LOG_SLOTS; i++) { // Custom: was 25
+         QuestPOIInfo* poi = &CGQuestLog::m_questPOIs[i];
+         poi->m_questId = 0;
+         poi->m_blobs.Clear();
+@@ -2132,7 +2138,7 @@ uint32_t CGQuestLog::ComputeBlobQuestObjectives(int32_t questId) {
+     }
+ 
+     uint32_t slot = CGQuestLog::m_quests[index].m_logSlot;
+-    PlayerQuestLogEntry* entry = slot <= 25 ? &player->m_player->m_playerQuestLog[slot] : nullptr;
++    PlayerQuestLogEntry* entry = player->GetQuestLogEntry(slot); // Custom: extended quest log
+     WOWGUID none = { 0 };
+     QuestCache* quest = g_questDBCache.GetRecord(CGQuestLog::m_quests[index].m_questId, none, nullptr, nullptr, false);
+ 
+@@ -2264,14 +2270,15 @@ void CGQuestLog::UpdatePOIIcons() {
+     C3Vector position = player->GetPosition();
+     int32_t numActive = 0;
+     int32_t numComplete = 0;
+-    int32_t chain[25];
+-    int32_t completeList[25];
++    // Custom: POI arrays were 25
++    int32_t chain[PLAYER_QUEST_LOG_SLOTS];
++    int32_t completeList[PLAYER_QUEST_LOG_SLOTS];
+     memset(chain, 0, sizeof(chain));
+-    uint8_t movable[25];
++    uint8_t movable[PLAYER_QUEST_LOG_SLOTS];
+     memset(movable, 0, sizeof(movable));
+-    int32_t activeList[25];
++    int32_t activeList[PLAYER_QUEST_LOG_SLOTS];
+ 
+-    for (uint32_t i = 0; i < 25; i++) {
++    for (uint32_t i = 0; i < PLAYER_QUEST_LOG_SLOTS; i++) { // Custom: was 25
+         QuestPOIInfo* poi = &CGQuestLog::m_questPOIs[i];
+         float bestDistance = 3.4028235e38f;
+         int32_t best = -1;
+@@ -2331,7 +2338,7 @@ void CGQuestLog::UpdatePOIIcons() {
+ 
+         uint32_t logIndex = 0;
+ 
+-        for (uint32_t k = 0; k < 50; k++) {
++        for (uint32_t k = 0; k < sizeof(CGQuestLog::m_quests) / sizeof(CGQuestLog::m_quests[0]); k++) { // Custom: was 50
+             if (!CGQuestLog::m_quests[k].m_isHeader && CGQuestLog::m_quests[k].m_questId == poi->m_questId) {
+                 logIndex = k + 1;
+                 break;
+@@ -2376,7 +2383,7 @@ void CGQuestLog::UpdatePOIIcons() {
+     }
+ 
+     for (int32_t iteration = 0; iteration < s_poiOverlapIterations; iteration++) {
+-        int32_t forces[25][2];
++        int32_t forces[PLAYER_QUEST_LOG_SLOTS][2]; // Custom: was 25
+         memset(forces, 0, sizeof(forces));
+ 
+         for (int32_t a = 0; a < numActive; a++) {
+@@ -2500,7 +2507,7 @@ int32_t CGQuestLog::GetQuestPOIIndex(int32_t questId) {
+         return -1;
+     }
+ 
+-    for (int32_t i = 0; i < 25; i++) {
++    for (int32_t i = 0; i < static_cast<int32_t>(PLAYER_QUEST_LOG_SLOTS); i++) { // Custom: was 25
+         if (CGQuestLog::m_questPOIs[i].m_questId == questId) {
+             return i;
+         }
+@@ -2514,7 +2521,7 @@ int32_t CGQuestLog::GetQuestPOIIndex(int32_t questId) {
+ QuestPOIInfo* CGQuestLog::GetQuestPOIInfo(int32_t questId) {
+     uint32_t index = CGQuestLog::GetQuestPOIIndex(questId);
+ 
+-    if (index > 24) {
++    if (index >= PLAYER_QUEST_LOG_SLOTS) { // Custom: was > 24
+         return nullptr;
+     }
+ 
+@@ -2524,13 +2531,13 @@ QuestPOIInfo* CGQuestLog::GetQuestPOIInfo(int32_t questId) {
+ // VERIFY: c90d8914 manual
+ // OFFSET: 0x005E3840
+ int32_t CGQuestLog::GetPOIQuestIDByVisibleIndex(int32_t index) {
+-    if (static_cast<uint32_t>(index) > 24) {
++    if (static_cast<uint32_t>(index) >= PLAYER_QUEST_LOG_SLOTS) { // Custom: was > 24
+         return -1;
+     }
+ 
+     int32_t visible = 0;
+ 
+-    for (uint32_t i = 0; i < 25; i++) {
++    for (uint32_t i = 0; i < PLAYER_QUEST_LOG_SLOTS; i++) { // Custom: was 25
+         QuestPOIInfo* poi = &CGQuestLog::m_questPOIs[i];
+ 
+         if (!poi->m_visible) {
+@@ -2558,7 +2565,7 @@ int32_t CGQuestLog::GetPOIQuestIDByVisibleIndex(int32_t index) {
+         }
+     }
+ 
+-    for (uint32_t i = 0; i < 25; i++) {
++    for (uint32_t i = 0; i < PLAYER_QUEST_LOG_SLOTS; i++) { // Custom: was 25
+         QuestPOIInfo* poi = &CGQuestLog::m_questPOIs[i];
+ 
+         if (!poi->m_visible) {
+@@ -2609,9 +2616,7 @@ int32_t CGQuestLog::GetQuestLeaderBoardForItem(int32_t questId, int32_t itemId,
+     if (index >= 0 && index < CGQuestLog::m_numQuest && !CGQuestLog::m_quests[index].m_isHeader) {
+         uint32_t slot = CGQuestLog::m_quests[index].m_logSlot;
+ 
+-        if (slot <= 25) {
+-            entry = &player->m_player->m_playerQuestLog[slot];
+-        }
++        entry = player->GetQuestLogEntry(slot); // Custom: extended quest log
+     }
+ 
+     if (!quest || !entry) {
+@@ -2662,10 +2667,11 @@ int32_t CGQuestLog::GetQuestWorldMapAreaID(int32_t questId, int32_t* floor) {
+     if (current) {
+         uint32_t index;
+ 
+-        for (index = 0; index < 25 && CGQuestLog::m_questPOIs[index].m_questId != questId; index++) {
++        // Custom: was 25
++        for (index = 0; index < PLAYER_QUEST_LOG_SLOTS && CGQuestLog::m_questPOIs[index].m_questId != questId; index++) {
+         }
+ 
+-        if (index < 25) {
++        if (index < PLAYER_QUEST_LOG_SLOTS) {
+             QuestPOIInfo* poi = &CGQuestLog::m_questPOIs[index];
+             uint32_t objectives = CGQuestLog::ComputeBlobQuestObjectives(poi->m_questId);
+             float bestDistance = 3.4028235e38f;
+@@ -2725,7 +2731,7 @@ int32_t CGQuestLog::GetQuestWorldMapAreaID(int32_t questId, int32_t* floor) {
+     uint32_t header = 0;
+     uint32_t i;
+ 
+-    for (i = 0; i < 50; i++) {
++    for (i = 0; i < sizeof(CGQuestLog::m_quests) / sizeof(CGQuestLog::m_quests[0]); i++) { // Custom: was 50
+         if (CGQuestLog::m_quests[i].m_isHeader) {
+             header = i;
+         } else if (CGQuestLog::m_quests[i].m_questId == questId) {
+@@ -2733,7 +2739,7 @@ int32_t CGQuestLog::GetQuestWorldMapAreaID(int32_t questId, int32_t* floor) {
+         }
+     }
+ 
+-    if (i >= 50) {
++    if (i >= sizeof(CGQuestLog::m_quests) / sizeof(CGQuestLog::m_quests[0])) {
+         return 0;
+     }
+ 
+@@ -2896,7 +2902,7 @@ bool CGQuestLog::SortQuestWatches() {
+ // VERIFY: f8c30a89 manual
+ // OFFSET: 0x005E70D0
+ void CGQuestLog::UpdateQuestPOIFromUserServer() {
+-    for (uint32_t i = 0; i < 25; i++) {
++    for (uint32_t i = 0; i < PLAYER_QUEST_LOG_SLOTS; i++) { // Custom: was 25
+         QuestPOIInfo* poi = &CGQuestLog::m_questPOIs[i];
+ 
+         for (uint32_t j = 0; j < poi->m_blobs.m_count; j++) {
+diff --git a/WoW/Source/Ui/QuestLog.h b/WoW/Source/Ui/QuestLog.h
+index 74b5ce51..fd2c0201 100644
+--- a/WoW/Source/Ui/QuestLog.h
++++ b/WoW/Source/Ui/QuestLog.h
+@@ -4,6 +4,7 @@
+ #include <cstddef>
+ #include <cstdint>
+ #include "Engine/Source/Storm/H/stpl.h"
++#include "WoW/Source/Object/Player.h"
+ #include "WoW/Source/Object/WGUID.h"
+ #include "WoW/Source/Net/Types.h"
+ 
+@@ -86,7 +87,7 @@ class CGQuestLog {
+     static int32_t FindOrFreePOISlot(int32_t questId);
+     static int32_t GetQuestLeaderBoardByID(int32_t questId, QuestLogLeaderBoardParams* params);
+     static int32_t GetQuestLeaderBoardForObject(int32_t questId, int32_t objectId, QuestLogLeaderBoardParams* params);
+-    static int32_t m_sortTypes[25];
++    static int32_t m_sortTypes[PLAYER_QUEST_LOG_SLOTS]; // Custom: was 25 (at most one sort type per quest)
+     static uint32_t m_numSortTypes;
+     static int32_t m_questResetTime;
+     static uint8_t m_trackedQuestsLoaded;
+@@ -110,8 +111,8 @@ class CGQuestLog {
+     static int32_t IsQuestFailed(uint32_t index);
+     static bool HasNoObjectives(uint32_t index);
+     static int32_t IsQuestExpiredByID(int32_t questId);
+-    static QuestLogEntry m_quests[50];
+-    static QuestPOIInfo m_questPOIs[25];
++    static QuestLogEntry m_quests[2 * PLAYER_QUEST_LOG_SLOTS]; // Custom: was 50 (each quest plus a header)
++    static QuestPOIInfo m_questPOIs[PLAYER_QUEST_LOG_SLOTS]; // Custom: was 25
+     static int32_t m_abandonQuest;
+     static uint32_t m_numQuestWatches;
+     static int32_t m_timeOffset;
+diff --git a/WoW/Source/Ui/QuestLog_Scripts.cpp b/WoW/Source/Ui/QuestLog_Scripts.cpp
+index 6706a9d6..ad907c04 100644
+--- a/WoW/Source/Ui/QuestLog_Scripts.cpp
++++ b/WoW/Source/Ui/QuestLog_Scripts.cpp
+@@ -106,6 +106,20 @@ static int32_t Script_GetNumQuestLogEntries(lua_State* L) {
+     return 2;
+ }
+ 
++// Custom: GetQuestLogCapacity() returns how many quests the quest log takes: the server's Quests.LogSize, or the
++// stock 25 from a server that doesn't send it
++static int32_t Script_GetQuestLogCapacity(lua_State* L) {
++    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
++    uint32_t capacity = player ? player->m_player->m_playerQuestLogSize : 0;
++
++    if (capacity < PLAYER_QUEST_LOG_STOCK_SLOTS || capacity > PLAYER_QUEST_LOG_SLOTS) {
++        capacity = PLAYER_QUEST_LOG_STOCK_SLOTS;
++    }
++
++    lua_pushnumber(L, capacity);
++    return 1;
++}
++
+ // VERIFY: 8f4872a2 manual
+ // OFFSET: 0x005DFC40
+ static int32_t Script_GetQuestWatchIndex(lua_State* L) {
+@@ -267,11 +281,12 @@ static int32_t Script_GetQuestTimers(lua_State* L) {
+ 
+         int32_t slot = CGQuestLog::m_quests[i].m_logSlot;
+ 
+-        if (slot < 0 || slot > 25) {
++        // Custom: extended quest log (was slot > 25)
++        if (slot < 0 || slot >= static_cast<int32_t>(PLAYER_QUEST_LOG_SLOTS)) {
+             continue;
+         }
+ 
+-        PlayerQuestLogEntry* entry = &player->m_player->m_playerQuestLog[slot];
++        PlayerQuestLogEntry* entry = player->GetQuestLogEntry(slot);
+ 
+         if (!entry || !entry->m_time || (entry->m_state & 2) || (i < CGQuestLog::m_numQuest && CGQuestLog::m_quests[i].m_expired)) {
+             continue;
+@@ -923,11 +938,12 @@ static int32_t Script_GetQuestIndexForTimer(lua_State* L) {
+ 
+             int32_t slot = CGQuestLog::m_quests[i].m_logSlot;
+ 
+-            if (slot < 0 || slot > 25) {
++            // Custom: extended quest log (was slot > 25)
++            if (slot < 0 || slot >= static_cast<int32_t>(PLAYER_QUEST_LOG_SLOTS)) {
+                 continue;
+             }
+ 
+-            PlayerQuestLogEntry* entry = &player->m_player->m_playerQuestLog[slot];
++            PlayerQuestLogEntry* entry = player->GetQuestLogEntry(slot);
+ 
+             if (!entry || !entry->m_time || (entry->m_state & 2) || timeOffset - static_cast<int32_t>(time(nullptr)) + static_cast<int32_t>(entry->m_time) - 1 < 0) {
+                 continue;
+@@ -1073,7 +1089,7 @@ static int32_t Script_QuestPOIGetQuestIDByIndex(lua_State* L) {
+ 
+     uint32_t index = static_cast<uint32_t>(lua_tonumber(L, 1)) - 1;
+ 
+-    if (index > 24) {
++    if (index >= PLAYER_QUEST_LOG_SLOTS) { // Custom: was > 24
+         return 0;
+     }
+ 
+@@ -1109,8 +1125,9 @@ static int32_t Script_GetQuestLogTimeLeft(lua_State* L) {
+         int32_t index = CGQuestLog::GetSelectedLogEntry();
+         uint32_t slot = index < 0 ? 0 : CGQuestLog::m_quests[index].m_logSlot;
+ 
+-        if (slot <= 25) {
+-            PlayerQuestLogEntry* entry = &player->m_player->m_playerQuestLog[slot];
++        // Custom: extended quest log (was slot <= 25)
++        if (slot < PLAYER_QUEST_LOG_SLOTS) {
++            PlayerQuestLogEntry* entry = player->GetQuestLogEntry(slot);
+             int32_t timeOffset = CGQuestLog::m_timeOffset;
+ 
+             if (entry && entry->m_time && !(entry->m_state & 2) && timeOffset) {
+@@ -1139,8 +1156,9 @@ static int32_t Script_IsCurrentQuestFailed(lua_State* L) {
+         int32_t index = CGQuestLog::GetSelectedLogEntry();
+         uint32_t slot = index < 0 ? 0 : CGQuestLog::m_quests[index].m_logSlot;
+ 
+-        if (slot <= 25) {
+-            PlayerQuestLogEntry* entry = &player->m_player->m_playerQuestLog[slot];
++        // Custom: extended quest log (was slot <= 25)
++        if (slot < PLAYER_QUEST_LOG_SLOTS) {
++            PlayerQuestLogEntry* entry = player->GetQuestLogEntry(slot);
+ 
+             if (entry && ((entry->m_state & 2) || CGQuestLog::IsSelectedQuestExpired())) {
+                 lua_pushnumber(L, 1.0);
+@@ -1166,7 +1184,8 @@ static int32_t Script_IsUnitOnQuest(lua_State* L) {
+     WOWGUID guid;
+ 
+     if (index >= 0 && index < CGQuestLog::m_numQuest && !CGQuestLog::m_quests[index].m_isHeader && (questId = CGQuestLog::m_quests[index].m_questId) && (guid = GetGuidByKeyword(lua_tolstring(L, 2, nullptr)), CGPartyInfo::IsMember(guid)) && (member = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(guid, TYPE_PLAYER, __FILE__, __LINE__))) && !(member->m_modelFlags & 0x10000)) {
+-        for (uint32_t slot = 0; slot < 25; slot++) {
++        // Custom: party members only have the stock slots; quests past slot 25 do not show for them
++        for (uint32_t slot = 0; slot < PLAYER_QUEST_LOG_STOCK_SLOTS; slot++) {
+             PlayerQuestLogEntry* entry = member->GetQuestLogEntry(slot);
+ 
+             if (entry && static_cast<int32_t>(entry->m_questId) == questId) {
+@@ -1471,8 +1490,9 @@ static int32_t Script_GetQuestLogTitle(lua_State* L) {
+         if (index >= 0 && index < CGQuestLog::m_numQuest && !CGQuestLog::m_quests[index].m_isHeader) {
+             uint32_t slot = CGQuestLog::m_quests[index].m_logSlot;
+ 
+-            if (slot <= 25) {
+-                PlayerQuestLogEntry* entry = &player->m_player->m_playerQuestLog[slot];
++            // Custom: extended quest log (was slot <= 25)
++            if (slot < PLAYER_QUEST_LOG_SLOTS) {
++                PlayerQuestLogEntry* entry = player->GetQuestLogEntry(slot);
+ 
+                 if (entry && (entry->m_state & 2)) {
+                     failed = true;
+@@ -1706,6 +1726,7 @@ static int32_t Script_QuestPOIUpdateTexture(lua_State* L) {
+ // STATIC: 0x00AD1020
+ static FrameScript_Method s_ScriptFunctions[] = {
+     { "GetNumQuestLogEntries", &Script_GetNumQuestLogEntries },
++    { "GetQuestLogCapacity", &Script_GetQuestLogCapacity }, // Custom
+     { "GetQuestLogTitle", &Script_GetQuestLogTitle },
+     { "SelectQuestLogEntry", &Script_SelectQuestLogEntry },
+     { "GetQuestLogSelection", &Script_GetQuestLogSelection },
+diff --git a/WoW/Source/Ui/ScriptEvents.cpp b/WoW/Source/Ui/ScriptEvents.cpp
+index db28a6a3..8d8ff566 100644
+--- a/WoW/Source/Ui/ScriptEvents.cpp
++++ b/WoW/Source/Ui/ScriptEvents.cpp
+@@ -1,8 +1,10 @@
++#include <cstddef>
+ #include <cstdint>
+ #include "Engine/Source/Storm/H/stpl.h"
+ #include "Engine/Source/FrameScript/FrameScript.h"
+ #include "WoW/Source/Ui/ScriptEvents.h"
+ #include "WoW/Source/Object/ObjectClient/Unit_C.h"
++#include "WoW/Source/Object/Player.h"
+ #include "WoW/Source/Object/Types.h"
+ #include "WoW/Source/ObjectMgrClient/ObjectMgrClient.h"
+ #include "WoW/Source/Ui/BattlefieldInfo.h"
+@@ -390,6 +392,11 @@ void ScriptEventsRegisterUnit(CGUnit_C* unit) {
+     if (unit->m_obj->m_type & TYPE_PLAYER) {
+         ClntObjMgrSetObjMirrorHandler(unit->m_obj->m_guid, ID_PLAYER, 0x21C, 0x98, PlayerInventoryChangedHandler, nullptr, HANDLER_PRIORITY_NORMAL, 0);
+         ClntObjMgrSetObjMirrorHandler(unit->m_obj->m_guid, ID_PLAYER, 0x28, 0x1F4, PlayerQuestLogChangedHandler, nullptr, HANDLER_PRIORITY_NORMAL, 0);
++
++        // Custom: extended quest log slots (only the active player has them)
++        if (unit->IsActivePlayer()) {
++            ClntObjMgrSetObjMirrorHandler(unit->m_obj->m_guid, ID_PLAYER, offsetof(CGPlayerLocalData, m_playerQuestLogExt), sizeof(CGPlayerLocalData::m_playerQuestLogExt), PlayerQuestLogChangedHandler, nullptr, HANDLER_PRIORITY_NORMAL, 0);
++        }
+     }
+ }
+ 
+@@ -405,6 +412,11 @@ void ScriptEventsUnregisterUnit(CGUnit_C* unit) {
+     if (unit->m_obj->m_type & TYPE_PLAYER) {
+         ClntObjMgrUnsetObjMirrorHandler(unit->m_obj->m_guid, ID_PLAYER, 0x21C, PlayerInventoryChangedHandler, nullptr);
+         ClntObjMgrUnsetObjMirrorHandler(unit->m_obj->m_guid, ID_PLAYER, 0x28, PlayerQuestLogChangedHandler, nullptr);
++
++        // Custom: extended quest log slots
++        if (unit->IsActivePlayer()) {
++            ClntObjMgrUnsetObjMirrorHandler(unit->m_obj->m_guid, ID_PLAYER, offsetof(CGPlayerLocalData, m_playerQuestLogExt), PlayerQuestLogChangedHandler, nullptr);
++        }
+     }
+ }
+ 
+diff --git a/WoW/Source/Ui/WorldMap.cpp b/WoW/Source/Ui/WorldMap.cpp
+index d3d996b9..550a7130 100644
+--- a/WoW/Source/Ui/WorldMap.cpp
++++ b/WoW/Source/Ui/WorldMap.cpp
+@@ -85,6 +85,9 @@ static int32_t s_chunkCacheIndex;
+ // OFFSET: 0x00547120
+ void CGWorldMap::EnterWorld() {
+     ClntObjMgrSetObjMirrorHandler(ClntObjMgrGetActivePlayer(), ID_PLAYER, 0xDF4, 0x200, PlayerExploredZonesUpdateHandler, nullptr, HANDLER_PRIORITY_NORMAL, 0);
++    // Custom: the appended explored-zone words redraw the map too
++    static_assert(offsetof(CGPlayerLocalData, m_playerExploredZones1) == 0xDF4, "explored zones offset");
++    ClntObjMgrSetObjMirrorHandler(ClntObjMgrGetActivePlayer(), ID_PLAYER, offsetof(CGPlayerLocalData, m_playerExploredZonesExt), sizeof(CGPlayerLocalData::m_playerExploredZonesExt), PlayerExploredZonesUpdateHandler, nullptr, HANDLER_PRIORITY_NORMAL, 0);
+ }
+ 
+ // VERIFY: ceb82748 auto
+@@ -1437,4 +1440,6 @@ bool WorldMapTransformPosition(int32_t mapID, float x, float y, int32_t* outMapI
+ // OFFSET: 0x00547150
+ void CGWorldMap::LeaveWorld() {
+     ClntObjMgrUnsetObjMirrorHandler(ClntObjMgrGetActivePlayer(), ID_PLAYER, 0xDF4, PlayerExploredZonesUpdateHandler, nullptr);
++    // Custom: see EnterWorld
++    ClntObjMgrUnsetObjMirrorHandler(ClntObjMgrGetActivePlayer(), ID_PLAYER, offsetof(CGPlayerLocalData, m_playerExploredZonesExt), PlayerExploredZonesUpdateHandler, nullptr);
+ }

@@ -1,0 +1,15 @@
+diff --git a/src/server/game/Globals/ObjectMgr.cpp b/src/server/game/Globals/ObjectMgr.cpp
+index 3ee67546a..8c98e95a9 100644
+--- a/src/server/game/Globals/ObjectMgr.cpp
++++ b/src/server/game/Globals/ObjectMgr.cpp
+@@ -3574,7 +3574,9 @@ void ObjectMgr::LoadItemTemplates()
+             itemTemplate.BuyCount = 1;
+         }
+ 
+-        if (itemTemplate.RequiredSkill >= MAX_SKILL_TYPE)
++        // Custom: a skill SkillLine.dbc has, not one below MAX_SKILL_TYPE (789): the modpaks' skills come after it
++        // (WHE F-150's Archaeology 794, F-151's languages 791/792)
++        if (itemTemplate.RequiredSkill && !sSkillLineStore.LookupEntry(itemTemplate.RequiredSkill))
+         {
+             LOG_ERROR("sql.sql", "Item (Entry: {}) has wrong RequiredSkill value ({})", entry, itemTemplate.RequiredSkill);
+             itemTemplate.RequiredSkill = 0;

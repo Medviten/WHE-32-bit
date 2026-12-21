@@ -1,0 +1,60 @@
+diff --git a/src/server/apps/worldserver/worldserver.conf.dist b/src/server/apps/worldserver/worldserver.conf.dist
+index 604bbe8b0..5894c6e24 100644
+--- a/src/server/apps/worldserver/worldserver.conf.dist
++++ b/src/server/apps/worldserver/worldserver.conf.dist
+@@ -184,6 +184,17 @@ Database.Reconnect.Attempts = 20
+ 
+ DataDir = "."
+ 
++#
++#    DBCDir
++#        Description: Folder of the server's DBC files, when they aren't in DataDir's dbc folder. Lets realms
++#                     with different DBCs share one DataDir (maps, vmaps, mmaps, Cameras) and keep their own
++#                     DBCs: point each realm's DBCDir (and build-dbc.sh's SERVER_DBC) at its own folder.
++#        Important:   DBCDir needs to be quoted, as the string might contain space characters.
++#        Example:     "/home/youruser/azerothcore/realm2-dbc"
++#        Default:     "" - (DataDir/dbc)
++
++DBCDir = ""
++
+ #
+ #    LogsDir
+ #        Description: Logs directory setting.
+diff --git a/src/server/game/DataStores/DBCStores.cpp b/src/server/game/DataStores/DBCStores.cpp
+index 31d007550..c02c9016a 100644
+--- a/src/server/game/DataStores/DBCStores.cpp
++++ b/src/server/game/DataStores/DBCStores.cpp
+@@ -17,6 +17,7 @@
+ 
+ #include "DBCStores.h"
+ #include "BattlegroundMgr.h"
++#include "Config.h"
+ #include "DBCFileLoader.h"
+ #include "DBCfmt.h"
+ #include "Errors.h"
+@@ -267,7 +268,14 @@ void LoadDBCStores(std::string const& dataPath)
+ {
+     uint32 oldMSTime = getMSTime();
+ 
+-    std::string dbcPath = dataPath + "dbc/";
++    // Custom: DBCDir (WHE F-089) can hold the DBCs instead of <DataDir>/dbc, so realms with different DBCs can share
++    // one DataDir (maps, vmaps, mmaps, Cameras)
++    std::string dbcPath = sConfigMgr->GetOption<std::string>("DBCDir", "");
++    if (dbcPath.empty())
++        dbcPath = dataPath + "dbc/";
++    else if (dbcPath.back() != '/' && dbcPath.back() != '\\')
++        dbcPath.push_back('/');
++    LOG_INFO("server.loading", "Loading DBCs from {}", dbcPath);
+ 
+     StoreProblemList bad_dbc_files;
+     uint32 availableDbcLocales = 0xFFFFFFFF;
+@@ -662,7 +670,8 @@ void LoadDBCStores(std::string const& dataPath)
+     // error checks
+     if (bad_dbc_files.size() >= DBCFileCount)
+     {
+-        LOG_ERROR("dbc", "Incorrect DataDir value in worldserver.conf or ALL required *.dbc files ({}) not found by path: {}dbc", DBCFileCount, dataPath);
++        // Custom: names the folder DBCDir chose
++        LOG_ERROR("dbc", "Incorrect DataDir or DBCDir value in worldserver.conf or ALL required *.dbc files ({}) not found by path: {}", DBCFileCount, dbcPath);
+         exit(1);
+     }
+     else if (!bad_dbc_files.empty())

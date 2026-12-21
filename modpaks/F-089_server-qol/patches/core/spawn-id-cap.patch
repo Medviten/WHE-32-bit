@@ -1,0 +1,26 @@
+diff --git a/src/server/game/Globals/ObjectMgr.cpp b/src/server/game/Globals/ObjectMgr.cpp
+index fc5aef4e7..217c7845f 100644
+--- a/src/server/game/Globals/ObjectMgr.cpp
++++ b/src/server/game/Globals/ObjectMgr.cpp
+@@ -7689,7 +7689,9 @@ uint32 ObjectMgr::GenerateMailID()
+ 
+ uint32 ObjectMgr::GenerateCreatureSpawnId()
+ {
+-    if (_creatureSpawnId >= uint32(0xFFFFFF))
++    // Custom: spawn ids are DB keys only (world guids come from Map::GenerateLowGuid), so the stock 24-bit cap
++    // is lifted to int32 max: SmartAI's entryorguid stores -guid in a signed int32 (WHE modpak guid blocks).
++    if (_creatureSpawnId >= uint32(0x7FFFFFFF))
+     {
+         LOG_ERROR("server.worldserver", "Creature spawn id overflow!! Can't continue, shutting down server. Search on forum for TCE00007 for more info.");
+         World::StopNow(ERROR_EXIT_CODE);
+@@ -7699,7 +7701,9 @@ uint32 ObjectMgr::GenerateCreatureSpawnId()
+ 
+ uint32 ObjectMgr::GenerateGameObjectSpawnId()
+ {
+-    if (_gameObjectSpawnId >= uint32(0xFFFFFF))
++    // Custom: spawn ids are DB keys only (world guids come from Map::GenerateLowGuid), so the stock 24-bit cap
++    // is lifted to int32 max: SmartAI's entryorguid stores -guid in a signed int32 (WHE modpak guid blocks).
++    if (_gameObjectSpawnId >= uint32(0x7FFFFFFF))
+     {
+         LOG_ERROR("server.worldserver", "GameObject spawn id overflow!! Can't continue, shutting down server. Search on forum for TCE00007 for more info. ");
+         World::StopNow(ERROR_EXIT_CODE);

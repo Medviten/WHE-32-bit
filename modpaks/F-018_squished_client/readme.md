@@ -10,4 +10,4 @@
 
 With the patch applied, this modpak is no longer needed: the stock DBCs play the squished client's `.ogg` files, and the same client still works with a standard client's `.wav` files. Keep F-018 in the manifest only for clients without the patch.
 
-The patch applies to wowdecomp as it was before this project's changes. The wowdecomp client already includes it. There is no equivalent for a stock `Wow.exe`, which needs this modpak.
+The patch applies to wowdecomp as it was before this project's changes. [wowdecomp-256-bit](https://github.com/Medviten/wowdecomp-256-bit) already includes it. There is no equivalent for a stock `Wow.exe`, which needs this modpak.

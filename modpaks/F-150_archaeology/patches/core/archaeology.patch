@@ -1,0 +1,1301 @@
+diff --git a/data/sql/updates/pending_db_characters/rev_1797286134722501600.sql b/data/sql/updates/pending_db_characters/rev_1797286134722501600.sql
+new file mode 100644
+index 0000000..c44d2d4
+--- /dev/null
++++ b/data/sql/updates/pending_db_characters/rev_1797286134722501600.sql
+@@ -0,0 +1,24 @@
++-- Custom: Cataclysm's Archaeology (WHE F-150, src/server/game/Skills/Archaeology.h): a character's dig sites (four
++-- per continent: slot = continent * 4 + n), active project per branch and solved artifacts
++CREATE TABLE IF NOT EXISTS `character_archaeology_sites` (
++  `guid` INT UNSIGNED NOT NULL,
++  `slot` TINYINT UNSIGNED NOT NULL,
++  `site` SMALLINT UNSIGNED NOT NULL,
++  `finds` TINYINT UNSIGNED NOT NULL DEFAULT 0,
++  PRIMARY KEY (`guid`, `slot`)
++) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
++
++CREATE TABLE IF NOT EXISTS `character_archaeology_projects` (
++  `guid` INT UNSIGNED NOT NULL,
++  `branch` SMALLINT UNSIGNED NOT NULL,
++  `project` SMALLINT UNSIGNED NOT NULL,
++  PRIMARY KEY (`guid`, `branch`)
++) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
++
++CREATE TABLE IF NOT EXISTS `character_archaeology_completed` (
++  `guid` INT UNSIGNED NOT NULL,
++  `project` SMALLINT UNSIGNED NOT NULL,
++  `first_time` INT UNSIGNED NOT NULL,
++  `count` INT UNSIGNED NOT NULL DEFAULT 1,
++  PRIMARY KEY (`guid`, `project`)
++) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+diff --git a/data/sql/updates/pending_db_world/rev_1797286134722501600.sql b/data/sql/updates/pending_db_world/rev_1797286134722501600.sql
+new file mode 100644
+index 0000000..6805561
+--- /dev/null
++++ b/data/sql/updates/pending_db_world/rev_1797286134722501600.sql
+@@ -0,0 +1,37 @@
++-- Custom: Cataclysm's Archaeology (WHE F-150, src/server/game/Skills/Archaeology.h). The tables start empty, which
++-- leaves Archaeology off; F-150 fills them from the Cataclysm DBCs and TDB.
++CREATE TABLE IF NOT EXISTS `archaeology_branches` (
++  `Id` SMALLINT UNSIGNED NOT NULL COMMENT 'ResearchBranch.dbc',
++  `FragmentItem` INT UNSIGNED NOT NULL COMMENT 'the item behind the fragment currency',
++  `KeystoneItem` INT UNSIGNED NOT NULL DEFAULT 0,
++  `FindObject` INT UNSIGNED NOT NULL COMMENT 'gameobject_template chest a survey turns up',
++  PRIMARY KEY (`Id`)
++) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
++
++CREATE TABLE IF NOT EXISTS `archaeology_projects` (
++  `Id` SMALLINT UNSIGNED NOT NULL COMMENT 'ResearchProject.dbc',
++  `Branch` SMALLINT UNSIGNED NOT NULL,
++  `Rarity` TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '0 common, 1 rare (solved once)',
++  `ReqSkill` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
++  `Fragments` INT UNSIGNED NOT NULL,
++  `Keystones` TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'keystone sockets, 12 fragments each',
++  `Spell` INT UNSIGNED NOT NULL COMMENT 'the solve spell, creating the artifact',
++  PRIMARY KEY (`Id`)
++) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
++
++CREATE TABLE IF NOT EXISTS `archaeology_sites` (
++  `Id` SMALLINT UNSIGNED NOT NULL COMMENT 'ResearchSite.dbc',
++  `MapId` INT UNSIGNED NOT NULL,
++  `ReqSkill` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
++  `MinLevel` TINYINT UNSIGNED NOT NULL DEFAULT 0,
++  `Branch` SMALLINT UNSIGNED NOT NULL COMMENT 'the race its finds belong to',
++  PRIMARY KEY (`Id`)
++) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
++
++CREATE TABLE IF NOT EXISTS `archaeology_site_points` (
++  `SiteId` SMALLINT UNSIGNED NOT NULL,
++  `Idx` TINYINT UNSIGNED NOT NULL,
++  `X` FLOAT NOT NULL,
++  `Y` FLOAT NOT NULL,
++  PRIMARY KEY (`SiteId`, `Idx`)
++) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='dig site outlines (QuestPOIPoint.dbc)';
+diff --git a/src/server/database/Database/Implementation/CharacterDatabase.cpp b/src/server/database/Database/Implementation/CharacterDatabase.cpp
+index ea65abd..f1eedee 100644
+--- a/src/server/database/Database/Implementation/CharacterDatabase.cpp
++++ b/src/server/database/Database/Implementation/CharacterDatabase.cpp
+@@ -644,6 +644,18 @@ void CharacterDatabaseConnection::DoPrepareStatements()
+     PrepareStatement(CHAR_SEL_WORLD_STATE, "SELECT Id, Data FROM world_state", CONNECTION_SYNCH);
+     PrepareStatement(CHAR_REP_WORLD_STATE, "REPLACE INTO world_state (Id, Data) VALUES(?, ?)", CONNECTION_ASYNC);
+ 
++    // Custom: Archaeology (WHE F-150, Skills/Archaeology.h)
++    PrepareStatement(CHAR_SEL_ARCHAEOLOGY_SITES, "SELECT slot, site, finds FROM character_archaeology_sites WHERE guid = ?", CONNECTION_ASYNC);
++    PrepareStatement(CHAR_REP_ARCHAEOLOGY_SITE, "REPLACE INTO character_archaeology_sites (guid, slot, site, finds) VALUES (?, ?, ?, ?)", CONNECTION_ASYNC);
++    PrepareStatement(CHAR_DEL_ARCHAEOLOGY_SITE, "DELETE FROM character_archaeology_sites WHERE guid = ? AND slot = ?", CONNECTION_ASYNC);
++    PrepareStatement(CHAR_DEL_ARCHAEOLOGY_SITES, "DELETE FROM character_archaeology_sites WHERE guid = ?", CONNECTION_ASYNC);
++    PrepareStatement(CHAR_SEL_ARCHAEOLOGY_PROJECTS, "SELECT branch, project FROM character_archaeology_projects WHERE guid = ?", CONNECTION_ASYNC);
++    PrepareStatement(CHAR_REP_ARCHAEOLOGY_PROJECT, "REPLACE INTO character_archaeology_projects (guid, branch, project) VALUES (?, ?, ?)", CONNECTION_ASYNC);
++    PrepareStatement(CHAR_DEL_ARCHAEOLOGY_PROJECTS, "DELETE FROM character_archaeology_projects WHERE guid = ?", CONNECTION_ASYNC);
++    PrepareStatement(CHAR_SEL_ARCHAEOLOGY_COMPLETED, "SELECT project, first_time, count FROM character_archaeology_completed WHERE guid = ?", CONNECTION_ASYNC);
++    PrepareStatement(CHAR_REP_ARCHAEOLOGY_COMPLETED, "REPLACE INTO character_archaeology_completed (guid, project, first_time, count) VALUES (?, ?, ?, ?)", CONNECTION_ASYNC);
++    PrepareStatement(CHAR_DEL_ARCHAEOLOGY_COMPLETED, "DELETE FROM character_archaeology_completed WHERE guid = ?", CONNECTION_ASYNC);
++
+     // CHAR_NO_OP_PROVIDE_REALM_CONTEXT is a no-op query that accepts a single parameter: the realm ID.
+     // This query is used specifically in cross-realm scenarios when the database transaction
+     // lacks sufficient context to determine which realm's database the query should target.
+diff --git a/src/server/database/Database/Implementation/CharacterDatabase.h b/src/server/database/Database/Implementation/CharacterDatabase.h
+index ba58c3e..03d962e 100644
+--- a/src/server/database/Database/Implementation/CharacterDatabase.h
++++ b/src/server/database/Database/Implementation/CharacterDatabase.h
+@@ -547,6 +547,18 @@ enum CharacterDatabaseStatements : uint32
+     CHAR_SEL_WORLD_STATE,
+     CHAR_REP_WORLD_STATE,
+ 
++    // Custom: Archaeology (WHE F-150)
++    CHAR_SEL_ARCHAEOLOGY_SITES,
++    CHAR_REP_ARCHAEOLOGY_SITE,
++    CHAR_DEL_ARCHAEOLOGY_SITE,
++    CHAR_DEL_ARCHAEOLOGY_SITES,
++    CHAR_SEL_ARCHAEOLOGY_PROJECTS,
++    CHAR_REP_ARCHAEOLOGY_PROJECT,
++    CHAR_DEL_ARCHAEOLOGY_PROJECTS,
++    CHAR_SEL_ARCHAEOLOGY_COMPLETED,
++    CHAR_REP_ARCHAEOLOGY_COMPLETED,
++    CHAR_DEL_ARCHAEOLOGY_COMPLETED,
++
+     CHAR_NO_OP_PROVIDE_REALM_CONTEXT,
+ 
+     MAX_CHARACTERDATABASE_STATEMENTS
+diff --git a/src/server/game/Entities/Player/Player.cpp b/src/server/game/Entities/Player/Player.cpp
+index 490dfac..b9b8db1 100644
+--- a/src/server/game/Entities/Player/Player.cpp
++++ b/src/server/game/Entities/Player/Player.cpp
+@@ -18,6 +18,7 @@
+ #include "Player.h"
+ #include "AccountMgr.h"
+ #include "AchievementMgr.h"
++#include "Archaeology.h"
+ #include "AreaDefines.h"
+ #include "ArenaSpectator.h"
+ #include "ArenaTeam.h"
+@@ -167,6 +168,8 @@ Player::Player(WorldSession* session): Unit(), m_mover(this), _cinematicMgr(*thi
+ 
+     m_phaseMgr = std::make_unique<PhaseMgr>(this); // F-194 Cata zone phasing progression
+ 
++    m_archaeology = std::make_unique<Archaeology>(this); // Custom: WHE F-150 Archaeology
++
+     m_valuesCount = PLAYER_END;
+ 
+     m_session = session;
+@@ -4425,6 +4428,14 @@ void Player::DeleteFromDB(ObjectGuid::LowType lowGuid, uint32 accountId, bool up
+                 stmt->SetData(0, lowGuid);
+                 trans->Append(stmt);
+ 
++                // Custom: Archaeology (WHE F-150)
++                for (CharacterDatabaseStatements id : { CHAR_DEL_ARCHAEOLOGY_SITES, CHAR_DEL_ARCHAEOLOGY_PROJECTS, CHAR_DEL_ARCHAEOLOGY_COMPLETED })
++                {
++                    stmt = CharacterDatabase.GetPreparedStatement(id);
++                    stmt->SetData(0, lowGuid);
++                    trans->Append(stmt);
++                }
++
+                 Corpse::DeleteFromDB(playerGuid, trans);
+ 
+                 sScriptMgr->OnPlayerDeleteFromDB(trans, lowGuid);
+@@ -5583,6 +5594,8 @@ void Player::SetSkill(uint16 id, uint16 step, uint16 newVal, uint16 maxVal)
+             }
+         }
+         sScriptMgr->OnPlayerSetSkill(this, id, currVal, maxVal, step, newVal);
++        if (id == SKILL_ARCHAEOLOGY)
++            m_archaeology->OnSkillChanged(currVal, newVal); // Custom: WHE F-150, dig sites by skill
+     }
+     else if (newVal)                                        //add
+     {
+@@ -5630,6 +5643,8 @@ void Player::SetSkill(uint16 id, uint16 step, uint16 newVal, uint16 maxVal)
+                 UpdateAchievementCriteria(ACHIEVEMENT_CRITERIA_TYPE_REACH_SKILL_LEVEL, id);
+                 UpdateAchievementCriteria(ACHIEVEMENT_CRITERIA_TYPE_LEARN_SKILL_LEVEL, id);
+                 sScriptMgr->OnPlayerSetSkill(this, id, currVal, maxVal, step, newVal);
++                if (id == SKILL_ARCHAEOLOGY)
++                    m_archaeology->OnSkillChanged(currVal, newVal); // Custom: WHE F-150, dig sites by skill
+                 return;
+             }
+     }
+@@ -8101,6 +8116,14 @@ void Player::SendLoot(ObjectGuid guid, LootType loot_type)
+             return;
+         }
+ 
++        // Custom: an archaeology find (WHE F-150) opens only for the archaeologist whose survey turned it up
++        bool const archaeologyFind = sArchaeologyMgr->GetBranchByFindObject(go->GetEntry()) != nullptr;
++        if (archaeologyFind && go->GetOwnerGUID() != GetGUID())
++        {
++            SendLootRelease(guid);
++            return;
++        }
++
+         loot = &go->loot;
+ 
+         // Xinef: loot was generated and respawntime has passed since then, allow to recreate loot
+@@ -8123,6 +8146,9 @@ void Player::SendLoot(ObjectGuid guid, LootType loot_type)
+                             return;
+                         }
+ 
++            if (archaeologyFind)
++                m_archaeology->OnFindLooted(go->GetEntry()); // Custom: WHE F-150, once per find
++
+             if (lootid)
+             {
+                 loot->clear();
+@@ -11897,6 +11923,8 @@ void Player::SendInitialPacketsBeforeAddToMap()
+ 
+ void Player::SendInitialPacketsAfterAddToMap()
+ {
++    m_archaeology->SendState(); // Custom: WHE F-150, the dig sites and projects for the client's archaeology UI
++
+     UpdateVisibilityForPlayer(true);
+ 
+     GetSession()->ResetTimeSync();
+diff --git a/src/server/game/Entities/Player/Player.h b/src/server/game/Entities/Player/Player.h
+index 8ab18d9..40464ac 100644
+--- a/src/server/game/Entities/Player/Player.h
++++ b/src/server/game/Entities/Player/Player.h
+@@ -53,6 +53,7 @@ struct VendorItem;
+ class AchievementMgr;
+ class ReputationMgr;
+ class PhaseMgr; // F-194 Cata zone phasing
++class Archaeology; // Custom: WHE F-150
+ class Channel;
+ class CharacterCreateInfo;
+ class Creature;
+@@ -899,6 +900,10 @@ enum PlayerLoginQueryIndex
+     PLAYER_LOGIN_QUERY_LOAD_CHARACTER_SETTINGS           = 36,
+     PLAYER_LOGIN_QUERY_LOAD_PET_SLOTS                    = 37,
+     PLAYER_LOGIN_QUERY_LOAD_OFFLINE_ACHIEVEMENTS_UPDATES = 38,
++    // Custom: Archaeology (WHE F-150)
++    PLAYER_LOGIN_QUERY_LOAD_ARCHAEOLOGY_SITES            = 39,
++    PLAYER_LOGIN_QUERY_LOAD_ARCHAEOLOGY_PROJECTS         = 40,
++    PLAYER_LOGIN_QUERY_LOAD_ARCHAEOLOGY_COMPLETED        = 41,
+     MAX_PLAYER_LOGIN_QUERY
+ };
+ 
+@@ -1416,6 +1421,7 @@ public:
+     CinematicMgr const& GetCinematicMgr() const { return _cinematicMgr; }
+ 
+     PhaseMgr* GetPhaseMgr() { return m_phaseMgr.get(); } // F-194 Cata zone phasing
++    Archaeology& GetArchaeology() { return *m_archaeology; } // Custom: WHE F-150 Archaeology
+ 
+     void UpdateEnchantTime(uint32 time);
+     void UpdateSoulboundTradeItems();
+@@ -3025,6 +3031,7 @@ private:
+     CinematicMgr _cinematicMgr;
+     std::unique_ptr<PhaseMgr> m_phaseMgr; // F-194 Cata zone phasing progression
+     uint32 _pendingMovieId = 0; // Zeppelin: movie sent via SendMovieStart, awaiting CMSG_COMPLETE_MOVIE; not persisted
++    std::unique_ptr<Archaeology> m_archaeology; // Custom: WHE F-150 Archaeology
+ 
+     typedef GuidSet RefundableItemsSet;
+     RefundableItemsSet m_refundableItems;
+diff --git a/src/server/game/Entities/Player/PlayerStorage.cpp b/src/server/game/Entities/Player/PlayerStorage.cpp
+index 1fb208a..66c98ea 100644
+--- a/src/server/game/Entities/Player/PlayerStorage.cpp
++++ b/src/server/game/Entities/Player/PlayerStorage.cpp
+@@ -47,6 +47,7 @@
+ #include "Opcodes.h"
+ #include "OutdoorPvP.h"
+ #include "Pet.h"
++#include "Archaeology.h"
+ #include "Player.h"
+ #include "QueryHolder.h"
+ #include "QuestDef.h"
+@@ -5720,6 +5721,11 @@ bool Player::LoadFromDB(ObjectGuid playerGuid, CharacterDatabaseQueryHolder cons
+ 
+     _LoadCharacterSettings(holder.GetPreparedResult(PLAYER_LOGIN_QUERY_LOAD_CHARACTER_SETTINGS));
+ 
++    // Custom: Archaeology (WHE F-150)
++    m_archaeology->LoadFromDB(holder.GetPreparedResult(PLAYER_LOGIN_QUERY_LOAD_ARCHAEOLOGY_SITES),
++        holder.GetPreparedResult(PLAYER_LOGIN_QUERY_LOAD_ARCHAEOLOGY_PROJECTS),
++        holder.GetPreparedResult(PLAYER_LOGIN_QUERY_LOAD_ARCHAEOLOGY_COMPLETED));
++
+     // Players are immune to taunt
+     ApplySpellImmune(0, IMMUNITY_STATE, SPELL_AURA_MOD_TAUNT, true);
+     ApplySpellImmune(0, IMMUNITY_EFFECT, SPELL_EFFECT_ATTACK_ME, true);
+diff --git a/src/server/game/Entities/Player/PlayerUpdates.cpp b/src/server/game/Entities/Player/PlayerUpdates.cpp
+index 3b70588..a06217e 100644
+--- a/src/server/game/Entities/Player/PlayerUpdates.cpp
++++ b/src/server/game/Entities/Player/PlayerUpdates.cpp
+@@ -16,6 +16,7 @@
+  */
+ 
+ #include "AchievementMgr.h"
++#include "Archaeology.h"
+ #include "BattlefieldMgr.h"
+ #include "CellImpl.h"
+ #include "Channel.h"
+@@ -997,6 +998,8 @@ bool Player::UpdateSkillPro(uint16 SkillId, int32 Chance, uint32 step)
+                   Chance / 10.0f);
+ 
+         sScriptMgr->OnPlayerUpdateSkill(this, SkillId, SkillValue, MaxValue, step, new_value);
++        if (SkillId == SKILL_ARCHAEOLOGY)
++            m_archaeology->OnSkillChanged(SkillValue, new_value); // Custom: WHE F-150, dig sites by skill
+         return true;
+     }
+ 
+diff --git a/src/server/game/Handlers/CharacterHandler.cpp b/src/server/game/Handlers/CharacterHandler.cpp
+index b43fa28..dcb77aa 100644
+--- a/src/server/game/Handlers/CharacterHandler.cpp
++++ b/src/server/game/Handlers/CharacterHandler.cpp
+@@ -213,6 +213,19 @@ bool LoginQueryHolder::Initialize()
+     stmt->SetData(0, rawGUID);
+     res &= SetPreparedQuery(PLAYER_LOGIN_QUERY_LOAD_OFFLINE_ACHIEVEMENTS_UPDATES, stmt);
+ 
++    // Custom: Archaeology (WHE F-150)
++    stmt = CharacterDatabase.GetPreparedStatement(CHAR_SEL_ARCHAEOLOGY_SITES);
++    stmt->SetData(0, rawGUID);
++    res &= SetPreparedQuery(PLAYER_LOGIN_QUERY_LOAD_ARCHAEOLOGY_SITES, stmt);
++
++    stmt = CharacterDatabase.GetPreparedStatement(CHAR_SEL_ARCHAEOLOGY_PROJECTS);
++    stmt->SetData(0, rawGUID);
++    res &= SetPreparedQuery(PLAYER_LOGIN_QUERY_LOAD_ARCHAEOLOGY_PROJECTS, stmt);
++
++    stmt = CharacterDatabase.GetPreparedStatement(CHAR_SEL_ARCHAEOLOGY_COMPLETED);
++    stmt->SetData(0, rawGUID);
++    res &= SetPreparedQuery(PLAYER_LOGIN_QUERY_LOAD_ARCHAEOLOGY_COMPLETED, stmt);
++
+     return res;
+ }
+ 
+diff --git a/src/server/game/Server/Protocol/Opcodes.cpp b/src/server/game/Server/Protocol/Opcodes.cpp
+index 8a44613..73affc6 100644
+--- a/src/server/game/Server/Protocol/Opcodes.cpp
++++ b/src/server/game/Server/Protocol/Opcodes.cpp
+@@ -1441,6 +1441,11 @@ void OpcodeTable::Initialize()
+     /*0x51E*/ DEFINE_SERVER_OPCODE_HANDLER(SMSG_MULTIPLE_MOVES, STATUS_NEVER);
+     /*0x51F*/ DEFINE_HANDLER(TC9_CMSG_PREPARE_FOR_REDIRECT,                                         STATUS_AUTHED,     PROCESS_THREADUNSAFE,   &WorldSession::HandleTC9PrepareForRedirect);
+     /*0x520*/ DEFINE_SERVER_OPCODE_HANDLER(TC9_SMSG_READY_FOR_REDIRECT, STATUS_NEVER);
++    /*0x527*/ DEFINE_SERVER_OPCODE_HANDLER(SMSG_RESEARCH_STATE,                                     STATUS_NEVER);
++    /*0x528*/ DEFINE_HANDLER(CMSG_RESEARCH_SOLVE,                                                   STATUS_LOGGEDIN,   PROCESS_THREADUNSAFE,   &WorldSession::HandleResearchSolveOpcode                );
++    /*0x529*/ DEFINE_SERVER_OPCODE_HANDLER(SMSG_RESEARCH_COMPLETE,                                  STATUS_NEVER);
++    /*0x52A*/ DEFINE_HANDLER(CMSG_REQUEST_RESEARCH_HISTORY,                                         STATUS_LOGGEDIN,   PROCESS_THREADUNSAFE,   &WorldSession::HandleRequestResearchHistoryOpcode       );
++    /*0x52B*/ DEFINE_SERVER_OPCODE_HANDLER(SMSG_RESEARCH_SETUP_HISTORY,                             STATUS_NEVER);
+ 
+ #undef DEFINE_HANDLER
+ #undef DEFINE_SERVER_OPCODE_HANDLER
+diff --git a/src/server/game/Server/Protocol/Opcodes.h b/src/server/game/Server/Protocol/Opcodes.h
+index 0b34344..49f3762 100644
+--- a/src/server/game/Server/Protocol/Opcodes.h
++++ b/src/server/game/Server/Protocol/Opcodes.h
+@@ -1340,7 +1340,14 @@ enum Opcodes : uint16
+     SMSG_MULTIPLE_MOVES                             = 0x51E, // uncompressed version of SMSG_COMPRESSED_MOVES
+     TC9_CMSG_PREPARE_FOR_REDIRECT                   = 0x51F,
+     TC9_SMSG_READY_FOR_REDIRECT                     = 0x520,
+-    NUM_MSG_TYPES                                   = 0x521
++    // Custom: Archaeology (WHE F-150) for the wowdecomp-256-bit client, the layouts in Skills/Archaeology.h; the client's
++    // numbers, after the 256-bit core's retail look opcodes (0x524-0x526), which this core leaves out
++    SMSG_RESEARCH_STATE                             = 0x527,
++    CMSG_RESEARCH_SOLVE                             = 0x528,
++    SMSG_RESEARCH_COMPLETE                          = 0x529,
++    CMSG_REQUEST_RESEARCH_HISTORY                   = 0x52A,
++    SMSG_RESEARCH_SETUP_HISTORY                     = 0x52B,
++    NUM_MSG_TYPES                                   = 0x52C
+ };
+ 
+ enum OpcodeMisc : uint16
+diff --git a/src/server/game/Server/WorldSession.h b/src/server/game/Server/WorldSession.h
+index 83ea6e0..8ecc6bd 100644
+--- a/src/server/game/Server/WorldSession.h
++++ b/src/server/game/Server/WorldSession.h
+@@ -697,6 +697,9 @@ public:                                                 // opcodes handlers
+     void HandleCharCreateOpcode(WorldPacket& recvPacket);
+     void HandlePlayerLoginOpcode(WorldPacket& recvPacket);
+     void HandleCharEnum(PreparedQueryResult result);
++    // Custom: Archaeology (WHE F-150), in Skills/Archaeology.cpp
++    void HandleResearchSolveOpcode(WorldPacket& recvData);
++    void HandleRequestResearchHistoryOpcode(WorldPacket& recvData);
+     void HandlePlayerLoginFromDB(LoginQueryHolder const& holder);
+     void HandlePlayerLoginToCharInWorld(Player* pCurrChar);
+     void HandlePlayerLoginToCharOutOfWorld(Player* pCurrChar);
+diff --git a/src/server/game/Skills/Archaeology.cpp b/src/server/game/Skills/Archaeology.cpp
+new file mode 100644
+index 0000000..c1276e0
+--- /dev/null
++++ b/src/server/game/Skills/Archaeology.cpp
+@@ -0,0 +1,689 @@
++/*
++ * This file is part of the AzerothCore Project. See AUTHORS file for Copyright information
++ *
++ * This program is free software; you can redistribute it and/or modify it
++ * under the terms of the GNU Affero General Public License as published by the
++ * Free Software Foundation; either version 3 of the License, or (at your
++ * option) any later version.
++ *
++ * This program is distributed in the hope that it will be useful, but WITHOUT
++ * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
++ * FITNESS FOR A PARTICULAR PURPOSE. See the GNU Affero General Public License for
++ * more details.
++ *
++ * You should have received a copy of the GNU General Public License along
++ * with this program. If not, see <http://www.gnu.org/licenses/>.
++ */
++
++// Custom: Cataclysm's Archaeology (WHE F-150), see Archaeology.h
++
++#include "Archaeology.h"
++#include "DatabaseEnv.h"
++#include "GameTime.h"
++#include "Log.h"
++#include "Map.h"
++#include "ObjectMgr.h"
++#include "Player.h"
++#include "Random.h"
++#include "SpellInfo.h"
++#include "SpellMgr.h"
++#include "Timer.h"
++#include "World.h"
++#include "WorldPacket.h"
++#include "WorldSession.h"
++#include "Containers.h"
++#include <algorithm>
++#include <cmath>
++#include <limits>
++
++namespace
++{
++    // Cataclysm's survey tools and their ranges (the 4.3.4 TrinityCore's)
++    constexpr uint32 SURVEY_TOOL_GREEN = 204272;
++    constexpr uint32 SURVEY_TOOL_YELLOW = 206589;
++    constexpr uint32 SURVEY_TOOL_RED = 206590;
++    constexpr float FIND_DIST = 10.0f;       // a survey this close turns up the find
++    constexpr float GREEN_DIST = 30.0f;
++    constexpr float YELLOW_DIST = 100.0f;
++    constexpr uint32 SURVEY_TOOL_SECONDS = 4;
++    constexpr uint32 FIND_SECONDS = 60;
++    constexpr uint16 FIND_SKILL_GAIN_BELOW = 50;  // finds raise the skill only this far; solving does the rest
++    constexpr uint32 SPOT_TRIES = 30;
++
++    int8 ContinentOf(uint32 mapId)
++    {
++        switch (mapId)
++        {
++            case 0:   return ARCHAEOLOGY_EASTERN_KINGDOMS;
++            case 1:   return ARCHAEOLOGY_KALIMDOR;
++            case 530: return ARCHAEOLOGY_OUTLAND;
++            case 571: return ARCHAEOLOGY_NORTHREND;
++            default:  return -1;
++        }
++    }
++}
++
++bool ArchaeologySite::Contains(float x, float y) const
++{
++    if (Polygon.size() < 3 || x < MinX || x > MaxX || y < MinY || y > MaxY)
++        return false;
++
++    // even-odd rule
++    bool inside = false;
++    for (std::size_t i = 0, j = Polygon.size() - 1; i < Polygon.size(); j = i++)
++    {
++        auto const& [xi, yi] = Polygon[i];
++        auto const& [xj, yj] = Polygon[j];
++        if ((yi > y) != (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi)
++            inside = !inside;
++    }
++    return inside;
++}
++
++ArchaeologyMgr* ArchaeologyMgr::instance()
++{
++    static ArchaeologyMgr instance;
++    return &instance;
++}
++
++ArchaeologySite const* ArchaeologyMgr::GetSite(uint16 id) const
++{
++    auto itr = _sites.find(id);
++    return itr != _sites.end() ? &itr->second : nullptr;
++}
++
++ArchaeologyBranch const* ArchaeologyMgr::GetBranch(uint16 id) const
++{
++    auto itr = _branches.find(id);
++    return itr != _branches.end() ? &itr->second : nullptr;
++}
++
++ArchaeologyProject const* ArchaeologyMgr::GetProject(uint16 id) const
++{
++    auto itr = _projects.find(id);
++    return itr != _projects.end() ? &itr->second : nullptr;
++}
++
++ArchaeologyBranch const* ArchaeologyMgr::GetBranchByFindObject(uint32 entry) const
++{
++    auto itr = _findObjects.find(entry);
++    return itr != _findObjects.end() ? GetBranch(itr->second) : nullptr;
++}
++
++void ArchaeologyMgr::LoadData()
++{
++    uint32 oldMSTime = getMSTime();
++
++    _sites.clear();
++    for (auto& sites : _continentSites)
++        sites.clear();
++    _branches.clear();
++    _findObjects.clear();
++    _projects.clear();
++
++    if (QueryResult result = WorldDatabase.Query("SELECT Id, FragmentItem, KeystoneItem, FindObject FROM archaeology_branches ORDER BY Id"))
++    {
++        do
++        {
++            Field* fields = result->Fetch();
++            ArchaeologyBranch branch;
++            branch.Id = fields[0].Get<uint16>();
++            branch.FragmentItem = fields[1].Get<uint32>();
++            branch.KeystoneItem = fields[2].Get<uint32>();
++            branch.FindObject = fields[3].Get<uint32>();
++            if (_branches.size() >= ARCHAEOLOGY_PROJECT_SLOTS)
++            {
++                LOG_ERROR("sql.sql", "Table `archaeology_branches`: branch {} is past the {} the client shows, skipped", branch.Id, ARCHAEOLOGY_PROJECT_SLOTS);
++                continue;
++            }
++            if (!sObjectMgr->GetItemTemplate(branch.FragmentItem) || !sObjectMgr->GetGameObjectTemplate(branch.FindObject))
++            {
++                LOG_ERROR("sql.sql", "Table `archaeology_branches`: branch {} has a missing fragment item {} or find object {}, skipped",
++                    branch.Id, branch.FragmentItem, branch.FindObject);
++                continue;
++            }
++            if (branch.KeystoneItem && !sObjectMgr->GetItemTemplate(branch.KeystoneItem))
++            {
++                LOG_ERROR("sql.sql", "Table `archaeology_branches`: branch {} has a missing keystone item {}, set to none", branch.Id, branch.KeystoneItem);
++                branch.KeystoneItem = 0;
++            }
++            branch.Slot = uint8(_branches.size());
++            _findObjects[branch.FindObject] = branch.Id;
++            _branches[branch.Id] = std::move(branch);
++        } while (result->NextRow());
++    }
++
++    if (QueryResult result = WorldDatabase.Query("SELECT Id, Branch, Rarity, ReqSkill, Fragments, Keystones, Spell FROM archaeology_projects"))
++    {
++        do
++        {
++            Field* fields = result->Fetch();
++            ArchaeologyProject project;
++            project.Id = fields[0].Get<uint16>();
++            project.Branch = fields[1].Get<uint16>();
++            project.Rarity = fields[2].Get<uint8>();
++            project.ReqSkill = fields[3].Get<uint16>();
++            project.Fragments = fields[4].Get<uint32>();
++            project.Keystones = fields[5].Get<uint8>();
++            project.Spell = fields[6].Get<uint32>();
++
++            auto branch = _branches.find(project.Branch);
++            if (branch == _branches.end() || !sSpellMgr->GetSpellInfo(project.Spell))
++            {
++                LOG_ERROR("sql.sql", "Table `archaeology_projects`: project {} has an unknown branch {} or spell {}, skipped",
++                    project.Id, project.Branch, project.Spell);
++                continue;
++            }
++            (project.Rarity ? branch->second.Rares : branch->second.Commons).push_back(project.Id);
++            _projects[project.Id] = project;
++        } while (result->NextRow());
++    }
++
++    if (QueryResult result = WorldDatabase.Query("SELECT Id, MapId, ReqSkill, MinLevel, Branch FROM archaeology_sites"))
++    {
++        do
++        {
++            Field* fields = result->Fetch();
++            ArchaeologySite site;
++            site.Id = fields[0].Get<uint16>();
++            site.MapId = fields[1].Get<uint32>();
++            site.ReqSkill = fields[2].Get<uint16>();
++            site.MinLevel = fields[3].Get<uint8>();
++            site.Branch = fields[4].Get<uint16>();
++            if (ContinentOf(site.MapId) < 0 || !GetBranch(site.Branch))
++            {
++                LOG_ERROR("sql.sql", "Table `archaeology_sites`: site {} has an unsupported map {} or unknown branch {}, skipped",
++                    site.Id, site.MapId, site.Branch);
++                continue;
++            }
++            _sites[site.Id] = std::move(site);
++        } while (result->NextRow());
++    }
++
++    if (QueryResult result = WorldDatabase.Query("SELECT SiteId, X, Y FROM archaeology_site_points ORDER BY SiteId, Idx"))
++    {
++        do
++        {
++            Field* fields = result->Fetch();
++            auto site = _sites.find(fields[0].Get<uint16>());
++            if (site != _sites.end())
++                site->second.Polygon.emplace_back(fields[1].Get<float>(), fields[2].Get<float>());
++        } while (result->NextRow());
++    }
++
++    for (auto itr = _sites.begin(); itr != _sites.end();)
++    {
++        ArchaeologySite& site = itr->second;
++        if (site.Polygon.size() < 3)
++        {
++            LOG_ERROR("sql.sql", "Table `archaeology_site_points`: site {} has no outline, skipped", site.Id);
++            itr = _sites.erase(itr);
++            continue;
++        }
++        auto [minX, maxX] = std::minmax_element(site.Polygon.begin(), site.Polygon.end(), [](auto const& a, auto const& b) { return a.first < b.first; });
++        auto [minY, maxY] = std::minmax_element(site.Polygon.begin(), site.Polygon.end(), [](auto const& a, auto const& b) { return a.second < b.second; });
++        site.MinX = minX->first;
++        site.MaxX = maxX->first;
++        site.MinY = minY->second;
++        site.MaxY = maxY->second;
++        _continentSites[ContinentOf(site.MapId)].push_back(&site);
++        ++itr;
++    }
++
++    LOG_INFO("server.loading", ">> Loaded {} archaeology branches, {} projects and {} dig sites in {} ms",
++        _branches.size(), _projects.size(), _sites.size(), GetMSTimeDiffToNow(oldMSTime));
++}
++
++// shortcut: the archaeology rows are written as things happen (as the 4.3.4 TrinityCore does), not in the player's
++// save transaction, so a crash between the two can leave them a save ahead of the inventory
++void Archaeology::LoadFromDB(PreparedQueryResult sites, PreparedQueryResult projects, PreparedQueryResult completed)
++{
++    _loaded = true;
++    if (!sArchaeologyMgr->IsEnabled())
++        return;
++
++    if (sites)
++    {
++        do
++        {
++            Field* fields = sites->Fetch();
++            uint8 slot = fields[0].Get<uint8>();
++            uint16 siteId = fields[1].Get<uint16>();
++            ArchaeologySite const* site = sArchaeologyMgr->GetSite(siteId);
++            if (slot >= ARCHAEOLOGY_SITE_SLOTS || !site || ContinentOf(site->MapId) != slot / ARCHAEOLOGY_SITES_PER_CONTINENT)
++                continue;
++            _slots[slot].Site = siteId;
++            _slots[slot].Finds = std::min<uint8>(fields[2].Get<uint8>(), ARCHAEOLOGY_FINDS_PER_SITE - 1);
++        } while (sites->NextRow());
++    }
++
++    if (projects)
++    {
++        do
++        {
++            Field* fields = projects->Fetch();
++            uint16 branch = fields[0].Get<uint16>();
++            ArchaeologyProject const* project = sArchaeologyMgr->GetProject(fields[1].Get<uint16>());
++            if (project && project->Branch == branch)
++                _projects[branch] = project->Id;
++        } while (projects->NextRow());
++    }
++
++    if (completed)
++    {
++        do
++        {
++            Field* fields = completed->Fetch();
++            Completed& entry = _completed[fields[0].Get<uint16>()];
++            entry.FirstTime = fields[1].Get<uint32>();
++            entry.Count = fields[2].Get<uint32>();
++        } while (completed->NextRow());
++    }
++
++    if (Active())
++    {
++        FillSites();
++        FillProjects();
++    }
++}
++
++bool Archaeology::Active() const
++{
++    return _loaded && sArchaeologyMgr->IsEnabled() && _player->HasSkill(SKILL_ARCHAEOLOGY);
++}
++
++bool Archaeology::CanDigAt(ArchaeologySite const* site) const
++{
++    return _player->GetSkillValue(SKILL_ARCHAEOLOGY) >= site->ReqSkill && _player->GetLevel() >= site->MinLevel;
++}
++
++void Archaeology::OnSkillChanged(uint16 oldValue, uint16 newValue)
++{
++    if (!_loaded || !sArchaeologyMgr->IsEnabled())
++        return;
++
++    if (!newValue)
++    {
++        Clear();
++        SendState();
++        return;
++    }
++
++    // learning it, or a skill-up that opens Outland (300), Northrend (375) or the Cataclysm sites (450)
++    FillSites();
++    if (!oldValue)
++        FillProjects();
++    SendState();
++}
++
++void Archaeology::Clear()
++{
++    for (Slot& slot : _slots)
++        slot = Slot();
++    _projects.clear();
++
++    for (CharacterDatabaseStatements id : { CHAR_DEL_ARCHAEOLOGY_SITES, CHAR_DEL_ARCHAEOLOGY_PROJECTS })
++    {
++        CharacterDatabasePreparedStatement* stmt = CharacterDatabase.GetPreparedStatement(id);
++        stmt->SetData(0, _player->GetGUID().GetCounter());
++        CharacterDatabase.Execute(stmt);
++    }
++}
++
++void Archaeology::FillSites(uint16 exclude)
++{
++    for (uint8 continent = 0; continent < MAX_ARCHAEOLOGY_CONTINENTS; ++continent)
++    {
++        uint8 const first = continent * ARCHAEOLOGY_SITES_PER_CONTINENT;
++        for (uint8 slot = first; slot < first + ARCHAEOLOGY_SITES_PER_CONTINENT; ++slot)
++        {
++            if (_slots[slot].Site)
++                continue;
++
++            std::vector<uint16> candidates;
++            for (ArchaeologySite const* site : sArchaeologyMgr->GetContinentSites(continent))
++            {
++                if (site->Id == exclude || !CanDigAt(site))
++                    continue;
++                bool taken = false;
++                for (uint8 other = first; other < first + ARCHAEOLOGY_SITES_PER_CONTINENT; ++other)
++                    taken |= _slots[other].Site == site->Id;
++                if (!taken)
++                    candidates.push_back(site->Id);
++            }
++            if (!candidates.empty())
++                SetSite(slot, Acore::Containers::SelectRandomContainerElement(candidates), 0);
++        }
++    }
++}
++
++void Archaeology::SetSite(uint8 slot, uint16 site, uint8 finds)
++{
++    _slots[slot] = Slot();
++    _slots[slot].Site = site;
++    _slots[slot].Finds = finds;
++
++    CharacterDatabasePreparedStatement* stmt;
++    if (site)
++    {
++        stmt = CharacterDatabase.GetPreparedStatement(CHAR_REP_ARCHAEOLOGY_SITE);
++        stmt->SetData(0, _player->GetGUID().GetCounter());
++        stmt->SetData(1, slot);
++        stmt->SetData(2, site);
++        stmt->SetData(3, finds);
++    }
++    else
++    {
++        stmt = CharacterDatabase.GetPreparedStatement(CHAR_DEL_ARCHAEOLOGY_SITE);
++        stmt->SetData(0, _player->GetGUID().GetCounter());
++        stmt->SetData(1, slot);
++    }
++    CharacterDatabase.Execute(stmt);
++}
++
++// A random spot in the site's outline, on dry ground where there is some (the Vashj'ir sites are on the sea floor).
++// Picked on the site's own map, where the terrain can be read.
++bool Archaeology::PickSpot(Slot& slot) const
++{
++    ArchaeologySite const* site = sArchaeologyMgr->GetSite(slot.Site);
++    Map* map = _player->GetMap();
++    if (!site || map->GetId() != site->MapId)
++        return false;
++
++    bool found = false;
++    for (uint32 i = 0; i < SPOT_TRIES; ++i)
++    {
++        float x = frand(site->MinX, site->MaxX);
++        float y = frand(site->MinY, site->MaxY);
++        if (!site->Contains(x, y))
++            continue;
++
++        float ground = map->GetHeight(_player->GetPhaseMask(), x, y, MAX_HEIGHT);
++        if (ground <= INVALID_HEIGHT)
++            continue;
++
++        slot.X = x;
++        slot.Y = y;
++        found = true;
++
++        LiquidData const liquid = map->GetLiquidData(_player->GetPhaseMask(), x, y, ground, _player->GetCollisionHeight(), {});
++        if (!(liquid.Status & (LIQUID_MAP_IN_WATER | LIQUID_MAP_UNDER_WATER)))
++            break;
++    }
++
++    slot.HasSpot = found;
++    return found;
++}
++
++bool Archaeology::CanSurvey() const
++{
++    return SiteSlotAt() >= 0;
++}
++
++int8 Archaeology::SiteSlotAt() const
++{
++    if (!Active())
++        return -1;
++
++    int8 continent = ContinentOf(_player->GetMapId());
++    if (continent < 0)
++        return -1;
++
++    uint8 const first = continent * ARCHAEOLOGY_SITES_PER_CONTINENT;
++    for (uint8 slot = first; slot < first + ARCHAEOLOGY_SITES_PER_CONTINENT; ++slot)
++        if (ArchaeologySite const* site = sArchaeologyMgr->GetSite(_slots[slot].Site))
++            if (site->Contains(_player->GetPositionX(), _player->GetPositionY()))
++                return int8(slot);
++
++    return -1;
++}
++
++void Archaeology::Survey()
++{
++    int8 index = SiteSlotAt();
++    if (index < 0)
++        return;
++
++    Slot& slot = _slots[index];
++    if (!slot.HasSpot && !PickSpot(slot))
++        return;
++
++    // the tool goes 2 yards ahead, unless the ground there is out of sight or reach
++    float const o = _player->GetOrientation();
++    float x = _player->GetPositionX() + std::cos(o) * 2.0f;
++    float y = _player->GetPositionY() + std::sin(o) * 2.0f;
++    float const z = _player->GetPositionZ();
++    float ground = _player->GetMap()->GetHeight(_player->GetPhaseMask(), x, y, z + 5.0f);
++    if (std::fabs(z - ground) >= 5.0f || !_player->IsWithinLOS(x, y, ground))
++    {
++        x = _player->GetPositionX();
++        y = _player->GetPositionY();
++        ground = z;
++    }
++
++    float const dist = _player->GetExactDist2d(slot.X, slot.Y);
++    if (dist > FIND_DIST)
++    {
++        float angle = std::atan2(slot.Y - _player->GetPositionY(), slot.X - _player->GetPositionX());
++        uint32 tool;
++        if (dist < GREEN_DIST)
++        {
++            tool = SURVEY_TOOL_GREEN;
++            angle += frand(-float(M_PI) / 12.0f, float(M_PI) / 12.0f);
++        }
++        else if (dist < YELLOW_DIST)
++        {
++            tool = SURVEY_TOOL_YELLOW;
++            angle += frand(-float(M_PI) / 6.0f, float(M_PI) / 6.0f);
++        }
++        else
++        {
++            tool = SURVEY_TOOL_RED;
++            angle += frand(-float(M_PI) / 3.0f, float(M_PI) / 3.0f);
++        }
++        _player->SummonGameObject(tool, x, y, ground, angle, 0.0f, 0.0f, std::sin(angle / 2.0f), std::cos(angle / 2.0f), SURVEY_TOOL_SECONDS);
++        return;
++    }
++
++    ArchaeologySite const* site = sArchaeologyMgr->GetSite(slot.Site);
++    ArchaeologyBranch const* branch = sArchaeologyMgr->GetBranch(site->Branch);
++    float const angle = frand(0.0f, 2.0f * float(M_PI));
++    _player->SummonGameObject(branch->FindObject, x, y, ground, angle, 0.0f, 0.0f, std::sin(angle / 2.0f), std::cos(angle / 2.0f), FIND_SECONDS);
++
++    if (slot.Finds + 1 >= ARCHAEOLOGY_FINDS_PER_SITE)
++    {
++        // the site is dug out: another one of the continent takes its place
++        uint16 const done = slot.Site;
++        slot.Site = 0;
++        FillSites(done);
++        if (!slot.Site)
++            SetSite(uint8(index), done, 0);
++    }
++    else
++        SetSite(uint8(index), slot.Site, slot.Finds + 1);
++
++    SendState();
++}
++
++void Archaeology::OnFindLooted(uint32 findObject)
++{
++    if (!Active())
++        return;
++
++    if (ArchaeologyBranch const* branch = sArchaeologyMgr->GetBranchByFindObject(findObject))
++        if (!_projects.count(branch->Id))
++        {
++            NewProject(*branch);
++            SendState();
++        }
++
++    if (_player->GetPureSkillValue(SKILL_ARCHAEOLOGY) < FIND_SKILL_GAIN_BELOW)
++        _player->UpdateSkillPro(SKILL_ARCHAEOLOGY, 1000, sWorld->getIntConfig(CONFIG_SKILL_GAIN_GATHERING));
++}
++
++void Archaeology::FillProjects()
++{
++    for (auto const& [id, branch] : sArchaeologyMgr->GetBranches())
++    {
++        auto itr = _projects.find(id);
++        if (itr != _projects.end())
++        {
++            // a rare artifact is solved once
++            ArchaeologyProject const* project = sArchaeologyMgr->GetProject(itr->second);
++            if (project && !(project->Rarity && _completed.count(project->Id)))
++                continue;
++        }
++        else if (!_player->GetItemCount(branch.FragmentItem))
++            continue;  // a branch starts with its first fragments
++
++        NewProject(branch);
++    }
++}
++
++// The 4.3.4 TrinityCore's choice: a rare artifact not solved yet, with the chance of the rares' share of the branch;
++// otherwise a common one, one not solved yet first
++void Archaeology::NewProject(ArchaeologyBranch const& branch)
++{
++    uint16 const skill = _player->GetPureSkillValue(SKILL_ARCHAEOLOGY);
++
++    std::vector<uint16> rares, commons, solvedCommons;
++    for (uint16 id : branch.Rares)
++        if (sArchaeologyMgr->GetProject(id)->ReqSkill <= skill && !_completed.count(id))
++            rares.push_back(id);
++    for (uint16 id : branch.Commons)
++        if (sArchaeologyMgr->GetProject(id)->ReqSkill <= skill)
++            (_completed.count(id) ? solvedCommons : commons).push_back(id);
++
++    float const rareChance = float(rares.size()) / float(std::max<std::size_t>(1, branch.Rares.size() + branch.Commons.size()));
++    uint16 project = 0;
++    if (!rares.empty() && (frand(0.0f, 1.0f) < rareChance || (commons.empty() && solvedCommons.empty())))
++        project = Acore::Containers::SelectRandomContainerElement(rares);
++    else if (!commons.empty())
++        project = Acore::Containers::SelectRandomContainerElement(commons);
++    else if (!solvedCommons.empty())
++        project = Acore::Containers::SelectRandomContainerElement(solvedCommons);
++
++    if (!project)
++        return;
++
++    _projects[branch.Id] = project;
++    SaveProject(branch.Id, project);
++}
++
++void Archaeology::SaveProject(uint16 branch, uint16 project) const
++{
++    CharacterDatabasePreparedStatement* stmt = CharacterDatabase.GetPreparedStatement(CHAR_REP_ARCHAEOLOGY_PROJECT);
++    stmt->SetData(0, _player->GetGUID().GetCounter());
++    stmt->SetData(1, branch);
++    stmt->SetData(2, project);
++    CharacterDatabase.Execute(stmt);
++}
++
++// Cataclysm's rules: up to the project's sockets of keystones, each standing in for 12 fragments
++void Archaeology::Solve(uint16 projectId, uint32 keystones)
++{
++    if (!Active())
++        return;
++
++    ArchaeologyProject const* project = sArchaeologyMgr->GetProject(projectId);
++    if (!project)
++        return;
++
++    auto active = _projects.find(project->Branch);
++    if (active == _projects.end() || active->second != projectId || keystones > project->Keystones)
++        return;
++
++    ArchaeologyBranch const* branch = sArchaeologyMgr->GetBranch(project->Branch);
++    if (keystones && !branch->KeystoneItem)
++        return;
++
++    uint32 const saved = keystones * ARCHAEOLOGY_KEYSTONE_FRAGMENTS;
++    uint32 const fragments = project->Fragments > saved ? project->Fragments - saved : 0;
++    if (_player->GetItemCount(branch->FragmentItem) < fragments || (keystones && _player->GetItemCount(branch->KeystoneItem) < keystones))
++        return;
++
++    // room for the artifact before anything is spent
++    SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(project->Spell);
++    for (SpellEffectInfo const& effect : spellInfo->Effects)
++    {
++        if (effect.Effect != SPELL_EFFECT_CREATE_ITEM || !effect.ItemType)
++            continue;
++        ItemPosCountVec dest;
++        InventoryResult msg = _player->CanStoreNewItem(NULL_BAG, NULL_SLOT, dest, effect.ItemType, 1);
++        if (msg != EQUIP_ERR_OK)
++        {
++            _player->SendEquipError(msg, nullptr, nullptr, effect.ItemType);
++            return;
++        }
++    }
++
++    if (_player->CastSpell(_player, project->Spell, true) != SPELL_CAST_OK)
++        return;
++
++    if (fragments)
++        _player->DestroyItemCount(branch->FragmentItem, fragments, true);
++    if (keystones)
++        _player->DestroyItemCount(branch->KeystoneItem, keystones, true);
++
++    Completed& entry = _completed[projectId];
++    if (!entry.Count)
++        entry.FirstTime = uint32(GameTime::GetGameTime().count());
++    ++entry.Count;
++
++    CharacterDatabasePreparedStatement* stmt = CharacterDatabase.GetPreparedStatement(CHAR_REP_ARCHAEOLOGY_COMPLETED);
++    stmt->SetData(0, _player->GetGUID().GetCounter());
++    stmt->SetData(1, projectId);
++    stmt->SetData(2, entry.FirstTime);
++    stmt->SetData(3, entry.Count);
++    CharacterDatabase.Execute(stmt);
++
++    WorldPacket data(SMSG_RESEARCH_COMPLETE, 12);
++    data << uint32(projectId) << uint32(entry.FirstTime) << uint32(entry.Count);
++    _player->SendDirectMessage(&data);
++
++    _projects.erase(active);
++    NewProject(*branch);
++    SendState();
++}
++
++void Archaeology::SendState() const
++{
++    if (!_player->IsInWorld() || !sArchaeologyMgr->IsEnabled())
++        return;
++
++    std::array<uint16, ARCHAEOLOGY_PROJECT_SLOTS> projects{};
++    for (auto const& [branch, project] : _projects)
++        if (ArchaeologyBranch const* entry = sArchaeologyMgr->GetBranch(branch))
++            projects[entry->Slot] = project;
++
++    WorldPacket data(SMSG_RESEARCH_STATE, ARCHAEOLOGY_PROJECT_SLOTS * 2 + ARCHAEOLOGY_SITE_SLOTS * 3);
++    for (uint16 project : projects)
++        data << uint16(project);
++    for (Slot const& slot : _slots)
++        data << uint16(slot.Site);
++    for (Slot const& slot : _slots)
++        data << uint8(slot.Finds);
++    _player->SendDirectMessage(&data);
++}
++
++void Archaeology::SendHistory() const
++{
++    WorldPacket data(SMSG_RESEARCH_SETUP_HISTORY, 4 + _completed.size() * 12);
++    data << uint32(_completed.size());
++    for (auto const& [project, entry] : _completed)
++        data << uint32(project) << uint32(entry.FirstTime) << uint32(entry.Count);
++    _player->SendDirectMessage(&data);
++}
++
++void WorldSession::HandleResearchSolveOpcode(WorldPacket& recvData)
++{
++    uint32 project, keystones;
++    recvData >> project >> keystones;
++    if (project <= std::numeric_limits<uint16>::max())
++        _player->GetArchaeology().Solve(uint16(project), keystones);
++}
++
++void WorldSession::HandleRequestResearchHistoryOpcode(WorldPacket& /*recvData*/)
++{
++    _player->GetArchaeology().SendHistory();
++}
+diff --git a/src/server/game/Skills/Archaeology.h b/src/server/game/Skills/Archaeology.h
+new file mode 100644
+index 0000000..cc53ee4
+--- /dev/null
++++ b/src/server/game/Skills/Archaeology.h
+@@ -0,0 +1,165 @@
++/*
++ * This file is part of the AzerothCore Project. See AUTHORS file for Copyright information
++ *
++ * This program is free software; you can redistribute it and/or modify it
++ * under the terms of the GNU Affero General Public License as published by the
++ * Free Software Foundation; either version 3 of the License, or (at your
++ * option) any later version.
++ *
++ * This program is distributed in the hope that it will be useful, but WITHOUT
++ * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
++ * FITNESS FOR A PARTICULAR PURPOSE. See the GNU Affero General Public License for
++ * more details.
++ *
++ * You should have received a copy of the GNU General Public License along
++ * with this program. If not, see <http://www.gnu.org/licenses/>.
++ */
++
++// Custom: Cataclysm's Archaeology (WHE F-150), after the 4.3.4 TrinityCore's. The world data comes from the
++// archaeology_* world tables, which F-150 fills from the Cataclysm DBCs and TDB; while they are empty, nothing here
++// does anything. 3.3.5a has neither the research update fields nor the research messages, so the state goes to the
++// wowdecomp-256-bit client in custom messages (Opcodes.h 0x527-0x52B):
++//   SMSG_RESEARCH_STATE          projects(16 x u16, one per branch) sites(16 x u16, 4 per continent) finds(16 x u8)
++//   CMSG_RESEARCH_SOLVE          project(u32) keystones(u32)
++//   SMSG_RESEARCH_COMPLETE       project(u32) firstCompleted(u32 unix time) completionCount(u32)
++//   CMSG_REQUEST_RESEARCH_HISTORY
++//   SMSG_RESEARCH_SETUP_HISTORY  count(u32), then count x (project(u32) firstCompleted(u32) completionCount(u32))
++
++#ifndef ACORE_ARCHAEOLOGY_H
++#define ACORE_ARCHAEOLOGY_H
++
++#include "DatabaseEnvFwd.h"
++#include "Define.h"
++#include <array>
++#include <map>
++#include <unordered_map>
++#include <vector>
++
++class Player;
++
++enum ArchaeologyContinent : uint8
++{
++    ARCHAEOLOGY_EASTERN_KINGDOMS = 0,
++    ARCHAEOLOGY_KALIMDOR         = 1,
++    ARCHAEOLOGY_OUTLAND          = 2,
++    ARCHAEOLOGY_NORTHREND        = 3,
++    MAX_ARCHAEOLOGY_CONTINENTS   = 4
++};
++
++constexpr uint32 SKILL_ARCHAEOLOGY = 794;  // SkillLine.dbc; F-150 moved F-016's racial skill off Cataclysm's id
++constexpr uint8 ARCHAEOLOGY_SITES_PER_CONTINENT = 4;
++constexpr uint8 ARCHAEOLOGY_SITE_SLOTS = ARCHAEOLOGY_SITES_PER_CONTINENT * MAX_ARCHAEOLOGY_CONTINENTS;
++constexpr uint8 ARCHAEOLOGY_PROJECT_SLOTS = 16;
++constexpr uint8 ARCHAEOLOGY_FINDS_PER_SITE = 3;
++constexpr uint32 ARCHAEOLOGY_KEYSTONE_FRAGMENTS = 12;  // fragments one keystone stands in for
++
++struct ArchaeologySite
++{
++    uint16 Id = 0;
++    uint32 MapId = 0;
++    uint16 ReqSkill = 0;
++    uint8 MinLevel = 0;
++    uint16 Branch = 0;
++    std::vector<std::pair<float, float>> Polygon;  // the QuestPOIPoint outline, in order
++    float MinX = 0.0f, MinY = 0.0f, MaxX = 0.0f, MaxY = 0.0f;
++
++    bool Contains(float x, float y) const;
++};
++
++struct ArchaeologyBranch
++{
++    uint16 Id = 0;
++    uint8 Slot = 0;          // its place in SMSG_RESEARCH_STATE's projects
++    uint32 FragmentItem = 0; // the item behind the branch's fragment currency
++    uint32 KeystoneItem = 0;
++    uint32 FindObject = 0;   // the chest a survey turns up
++    std::vector<uint16> Commons;
++    std::vector<uint16> Rares;
++};
++
++struct ArchaeologyProject
++{
++    uint16 Id = 0;
++    uint16 Branch = 0;
++    uint8 Rarity = 0;        // ResearchProject.rarity: 0 common, 1 rare
++    uint16 ReqSkill = 0;
++    uint32 Fragments = 0;
++    uint8 Keystones = 0;     // keystone sockets
++    uint32 Spell = 0;
++};
++
++class ArchaeologyMgr
++{
++public:
++    static ArchaeologyMgr* instance();
++
++    void LoadData();
++    [[nodiscard]] bool IsEnabled() const { return !_sites.empty() && !_projects.empty(); }
++
++    [[nodiscard]] ArchaeologySite const* GetSite(uint16 id) const;
++    [[nodiscard]] ArchaeologyBranch const* GetBranch(uint16 id) const;
++    [[nodiscard]] ArchaeologyProject const* GetProject(uint16 id) const;
++    [[nodiscard]] ArchaeologyBranch const* GetBranchByFindObject(uint32 entry) const;
++    [[nodiscard]] std::map<uint16, ArchaeologyBranch> const& GetBranches() const { return _branches; }
++    [[nodiscard]] std::vector<ArchaeologySite const*> const& GetContinentSites(uint8 continent) const { return _continentSites[continent]; }
++
++private:
++    std::unordered_map<uint16, ArchaeologySite> _sites;
++    std::array<std::vector<ArchaeologySite const*>, MAX_ARCHAEOLOGY_CONTINENTS> _continentSites;
++    std::map<uint16, ArchaeologyBranch> _branches;
++    std::unordered_map<uint32, uint16> _findObjects;
++    std::unordered_map<uint16, ArchaeologyProject> _projects;
++};
++
++#define sArchaeologyMgr ArchaeologyMgr::instance()
++
++// One player's dig sites, active projects and solved artifacts
++class Archaeology
++{
++public:
++    explicit Archaeology(Player* player) : _player(player) { }
++
++    void LoadFromDB(PreparedQueryResult sites, PreparedQueryResult projects, PreparedQueryResult completed);
++    void OnSkillChanged(uint16 oldValue, uint16 newValue);
++    void SendState() const;
++    void SendHistory() const;
++
++    [[nodiscard]] bool CanSurvey() const;  // standing in one of the player's dig sites
++    void Survey();
++    void OnFindLooted(uint32 findObject);
++    void Solve(uint16 projectId, uint32 keystones);
++
++private:
++    struct Slot
++    {
++        uint16 Site = 0;
++        uint8 Finds = 0;
++        bool HasSpot = false;  // the next find's spot, picked on the site's map
++        float X = 0.0f, Y = 0.0f;
++    };
++
++    struct Completed
++    {
++        uint32 FirstTime = 0;
++        uint32 Count = 0;
++    };
++
++    [[nodiscard]] bool Active() const;
++    [[nodiscard]] bool CanDigAt(ArchaeologySite const* site) const;
++    [[nodiscard]] int8 SiteSlotAt() const;
++    void FillSites(uint16 exclude = 0);
++    void SetSite(uint8 slot, uint16 site, uint8 finds);
++    bool PickSpot(Slot& slot) const;
++    void FillProjects();
++    void NewProject(ArchaeologyBranch const& branch);
++    void SaveProject(uint16 branch, uint16 project) const;
++    void Clear();
++
++    Player* _player;
++    bool _loaded = false;  // skills load before the archaeology rows; changes before that are the load itself
++    std::array<Slot, ARCHAEOLOGY_SITE_SLOTS> _slots{};
++    std::map<uint16, uint16> _projects;  // branch -> project
++    std::map<uint16, Completed> _completed;
++};
++
++#endif
+diff --git a/src/server/game/World/World.cpp b/src/server/game/World/World.cpp
+index d8daaee..aa1b2a2 100644
+--- a/src/server/game/World/World.cpp
++++ b/src/server/game/World/World.cpp
+@@ -24,6 +24,7 @@
+ #include "AchievementMgr.h"
+ #include "AddonMgr.h"
+ #include "ArenaSeasonMgr.h"
++#include "Archaeology.h"
+ #include "ArenaTeamMgr.h"
+ #include "AuctionHouseMgr.h"
+ #include "AutobroadcastMgr.h"
+@@ -735,6 +736,10 @@ void World::SetInitialWorldSettings()
+     LOG_INFO("server.loading", "Loading Skill Discovery Table...");
+     LoadSkillDiscoveryTable();
+ 
++    // Custom: Cataclysm's Archaeology (WHE F-150); nothing while its world tables are empty
++    LOG_INFO("server.loading", "Loading Archaeology...");
++    sArchaeologyMgr->LoadData();
++
+     LOG_INFO("server.loading", "Loading Skill Extra Item Table...");
+     LoadSkillExtraItemTable();
+ 
+diff --git a/src/server/scripts/Spells/spell_generic.cpp b/src/server/scripts/Spells/spell_generic.cpp
+index d72ec29..45678c0 100644
+--- a/src/server/scripts/Spells/spell_generic.cpp
++++ b/src/server/scripts/Spells/spell_generic.cpp
+@@ -15,6 +15,7 @@
+  * with this program. If not, see <http://www.gnu.org/licenses/>.
+  */
+ 
++#include "Archaeology.h"
+ #include "AreaDefines.h"
+ #include "Battlefield.h"
+ #include "BattlefieldMgr.h"
+@@ -6227,8 +6228,34 @@ class spell_gen_submerge_visual : public AuraScript
+     }
+ };
+ 
++// Custom: 80451 - Survey, Cataclysm's Archaeology (WHE F-150). F-150 makes its effect a dummy (3.3.5a has no survey
++// effect); the dig site does the rest (Skills/Archaeology.cpp).
++class spell_archaeology_survey : public SpellScript
++{
++    PrepareSpellScript(spell_archaeology_survey);
++
++    SpellCastResult CheckCast()
++    {
++        Player* player = GetCaster()->ToPlayer();
++        return player && player->GetArchaeology().CanSurvey() ? SPELL_CAST_OK : SPELL_FAILED_NOT_HERE;
++    }
++
++    void HandleDummy(SpellEffIndex /*effIndex*/)
++    {
++        if (Player* player = GetCaster()->ToPlayer())
++            player->GetArchaeology().Survey();
++    }
++
++    void Register() override
++    {
++        OnCheckCast += SpellCheckCastFn(spell_archaeology_survey::CheckCast);
++        OnEffectHit += SpellEffectFn(spell_archaeology_survey::HandleDummy, EFFECT_0, SPELL_EFFECT_DUMMY);
++    }
++};
++
+ void AddSC_generic_spell_scripts()
+ {
++    RegisterSpellScript(spell_archaeology_survey);
+     RegisterSpellScript(spell_silithyst);
+     RegisterSpellScript(spell_gen_5000_gold);
+     RegisterSpellScript(spell_gen_arena_drink);

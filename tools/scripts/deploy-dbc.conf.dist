@@ -26,7 +26,7 @@ REMOTE_EXPORT_DIR="/path/to/dbctool/export"
 REMOTE_CSV_DIR="/path/to/server/data/dbc"
 
 # Where your game client reads DBCs from, on this machine.
-LOCAL_DBFILES_CLIENT="/mnt/c/Games/WoW/Data/patch-A.MPQ/DBFilesClient"
+LOCAL_DBFILES_CLIENT="/path/to/WoW/Data/patch-A.MPQ/DBFilesClient"
 
 # Realms: `deploy-dbc.sh <realm>` (or DEFAULT_REALM) also reads
 # deploy-dbc.<realm>.conf, if it exists, for settings that differ (e.g.
@@ -41,12 +41,25 @@ LOCAL_DBFILES_CLIENT="/mnt/c/Games/WoW/Data/patch-A.MPQ/DBFilesClient"
 #LOCAL_DATA_DIR="/path/to/WoW/Data"
 #PATCH_STEM="A"
 
+# A WHE-common checkout. With LOCAL_DATA_DIR set, the client files of the
+# realm's modpaks (WHE-common's modpaks/<modpak>/, e.g. F-133's world map) are
+# copied into the realm's patch, and removed again when a modpak leaves the
+# manifest. Leave it unset to skip that.
+#LOCAL_COMMON_DIR="/path/to/WHE-common"
+
+# Stock 3.3.5a DBCs (References/original-client-dbc). With it, LOCAL_DATA_DIR,
+# LOCAL_SOURCE_DIR and a realm set, and Questie-X installed in the client,
+# each deploy rebuilds the realm's part of the Questie-X-WHE addon (new
+# zones' maps, quests, NPCs, objects) from the build's world DB export
+# (build-dbc.sh's QUESTIE_WORLD_TSV, in REMOTE_CSV_DIR). Unset skips it.
+#QUESTIE_STOCK_DBC="/path/to/References/original-client-dbc"
+
 # Where your game client reads minimap textures from, on this machine. The
 # md5translate.trs that build-dbc.sh writes (MINIMAP_TRS, in REMOTE_CSV_DIR by
 # default) is copied here. Use the patch that loads after every other patch
 # with an md5translate.trs (e.g. Open Azeroth's), since the built file already
 # contains their rows. Leave it empty/unset to skip it.
-LOCAL_MINIMAP_DIR="/mnt/c/Games/WoW/Data/patch-A.MPQ/Textures/Minimap"
+LOCAL_MINIMAP_DIR="/path/to/WoW/Data/patch-A.MPQ/Textures/Minimap"
 
 # Optional: push your local working copy (modpaks/, integration/,
 # config.sql, the manifest, etc.) to the server before every build, so

@@ -5,7 +5,7 @@
 - Playable Thin Human (Alliance)
     - Models and baked textures from the RetroPorter native set (custom\thinhuman\...)
     - Classes, start outfits, start position, action bars and stats copied from Human
-    - The head is a separate batch on texture type 8: the whole-head "faceupper" files go in the skin rows' texture_2, and the face rows paste nothing. Skins are converted to the stock atlas by `tools/models/thinhuman_prep.py` in WHE-256-bit
+    - The head is a separate batch on texture type 8: the whole-head "faceupper" files go in the skin rows' texture_2, and the face rows paste nothing. Skins are converted to the stock atlas by `tools/models/thinhuman_prep.py`
     - Customization: 4 skin colours, 1 face, 4 hair styles, 4 hair colours, 7 facial hair styles
     - Hair and facial hair textures are Kul Tiran ones (as in the source pack)
 

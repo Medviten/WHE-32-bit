@@ -51,12 +51,12 @@ F-016_mod-dark-iron-dwarf
 F-007_mod-maghar
 F-037_maghar-modern-assets # Optional: modern Mag'har models and textures (requires F-007)
 #F-040_mod-mechagnome # Off by default (WIP – not ready)
-#F-073_mod-playable-dracthyr-alliance # Off by default (tentative, untested; the stock client shows the Human model)
-#F-074_mod-playable-dracthyr-horde # Off by default (tentative, untested; the stock client shows the Orc model)
+#F-073_mod-dracthyr-alliance # Off by default (tentative, untested; the stock client shows the Human model)
+#F-074_mod-dracthyr-horde # Off by default (tentative, untested; the stock client shows the Orc model)
 #F-038_mod-earthen-alliance # Off by default (WIP – not ready)
 #F-039_mod-earthen-horde # Off by default (WIP – not ready)
-#F-098_mod-playable-haranir-alliance # Off by default (tentative, untested; baked native look; the Retail look is 256-bit only)
-#F-099_mod-playable-haranir-horde # Off by default (tentative, untested; baked native look; the Retail look is 256-bit only)
+#F-098_mod-haranir-alliance # Off by default (tentative, untested; baked native look; the Retail look is 256-bit only)
+#F-099_mod-haranir-horde # Off by default (tentative, untested; baked native look; the Retail look is 256-bit only)
 #F-103_mod-skyborne-alliance # Off by default (tentative, untested; native look from Kalibro's package; the Forever look is 256-bit only)
 #F-104_mod-skyborne-horde # Off by default (tentative, untested; native look from Kalibro's package; the Forever look is 256-bit only)
 # END RETAIL RACES #
@@ -106,31 +106,100 @@ F-051_mod-playable-ice-troll
 #F-071_mod-playable-faceless-one # Off by default (CoA Custom 1.9 race; tentative, untested; needs client assets in patch-A)
 #F-096_mod-playable-cultist # Off by default (tentative, untested; human model with the Alpha-Worgen package's cultist skin)
 #F-097_mod-playable-manari # Off by default (tentative, untested; draenei model with the Alpha-Worgen package's eredar skins)
+#F-105_mod-playable-sethrak # Off by default (CoA 1.9.9 race; tentative, untested; needs client assets in patch-A)
+#F-106_mod-playable-sureki # Off by default (CoA 1.9.9 race; tentative, untested; needs client assets in patch-A)
+#F-107_mod-playable-dreadlord # Off by default (CoA 1.9.9 race; tentative, untested; needs client assets in patch-A)
+#F-108_mod-playable-titan # Off by default (CoA 1.9.9 race; tentative, untested; needs client assets in patch-A)
+#F-109_mod-playable-fungarian # Off by default (CoA 1.9.9 race; tentative, untested; needs client assets in patch-A)
+#F-110_mod-playable-saberon # Off by default (CoA 1.9.9 race; tentative, untested; needs client assets in patch-A)
+#F-111_mod-playable-drakonid # Off by default (CoA 1.9.9 race; tentative, untested; needs client assets in patch-A)
+#F-112_mod-playable-sporeling # Off by default (CoA 1.9.9 race; tentative, untested; needs client assets in patch-A)
+#F-113_mod-playable-stormforged # Off by default (CoA 1.9.9 race; tentative, untested; needs client assets in patch-A)
+#F-114_mod-playable-moarg # Off by default (CoA 1.9.9 race; tentative, untested; needs client assets in patch-A)
+#F-115_mod-playable-nerubian # Off by default (CoA 1.9.9 race; tentative, untested; needs client assets in patch-A)
+#F-116_mod-playable-lich # Off by default (CoA 1.9.9 race; tentative, untested; needs client assets in patch-A)
+#F-117_mod-playable-mogu # Off by default (CoA 1.9.9 race; tentative, untested; needs client assets in patch-A)
+#F-118_mod-playable-lost-one # Off by default (CoA 1.9.9 race; tentative, untested; needs client assets in patch-A)
+#F-119_mod-playable-drakkin # Off by default (CoA 1.9.9 race; tentative, untested; needs client assets in patch-A)
+#F-120_mod-playable-alliance-orc # Off by default (CoA 1.9.9 race; tentative, untested; needs client assets in patch-A)
+#F-121_mod-playable-harpy # Off by default (CoA 1.9.9 race; tentative, untested; needs client assets in patch-A)
+#F-122_mod-playable-illidari-blood-elf # Off by default (CoA 1.9.9 race; tentative, untested; needs client assets in patch-A)
+#F-123_mod-playable-illidari-night-elf # Off by default (CoA 1.9.9 race; tentative, untested; needs client assets in patch-A)
+#F-124_mod-playable-jinyu # Off by default (CoA 1.9.9 race; tentative, untested; needs client assets in patch-A)
+#F-125_mod-playable-two-headed-ogre # Off by default (CoA 1.9.9 race; tentative, untested; needs client assets in patch-A)
+#F-126_mod-playable-grummle # Off by default (CoA 1.9.9 race; tentative, untested; needs client assets in patch-A)
+#F-127_mod-playable-elunes-chosen # Off by default (CoA 1.9.9 race; tentative, untested; needs client assets in patch-A)
 # END EXTRA RACES #
 
 # ADDITIONAL MODS #
 #F-131_transmog-npcs # Off by default (mod-transmog's Warpweavers in the capitals, Dalaran and Shattrath; requires mod-transmog; must run before F-010, whose move scripts relocate its Exodar/Silvermoon spawns)
 #F-029_all-trainers # Off by default. Must run before F-010, whose move scripts relocate its Exodar/Silvermoon spawns
 #F-011_mod-druid-forms # Off by default (pseudo-druid forms for ARAC druids; Troll forms are in F-084)
+#F-132_mod-shaman-totems # Off by default (other races' shaman totems for stock races: Gnome gets Goblin totems if F-023 is on; keep after the race modpaks)
 #F-084_troll_druid # Off by default (playable Troll druids with their Cataclysm forms, without the rest of ARAC)
 #F-085_tree_of_life # Off by default (Cataclysm lumbering oak Tree of Life per race instead of the treant; keep after the race modpaks and F-011/F-084)
 #F-086_travel_form # Off by default (Mists of Pandaria / Battle for Azeroth travel forms instead of the cheetah; keep after the race modpaks and F-011/F-084)
 #F-012_mod-extra-models # Off by default
 #F-015_mod-instamount # Off by default
 F-026_custom-race-support # required for any custom race to function correctly
+F-171_custom-class-support # Classes past the stock ones (core patch in patches/core); required by F-172 and has to come before it
 #F-002_mod-arac # Off by default
+
+# ADDITIONAL MAPS #
 #F-010_patch-open-azeroth # Off by default (requires OA map/camera/vmap files, mmaps recommended, core patch + recompile recommended; keep after F-002, which re-adds the Blood Elf and Draenei starts on map 530 for its move scripts to relocate)
 #F-013_zep-goblin-start # Off by default (Kezan and the Lost Isles; requires F-010 and F-023, a core patch + recompile and client assets, see its readme; keep after F-002, whose extra classes it moves to Kezan too)
 #F-101_zep-custom-icons # Off by default (Zeppelin-Craft's custom item and spell icons, for items and spells that use them; needs the icons from WHE-common)
+#F-152_terrain-phasing # Off by default (terrain swaps for phases: several at once, map-wide ones by phase aura; core patch + recompile, a client that draws terrain swaps, see its readme; keep after F-013, whose core patch it needs, and before F-102 and F-134)
 #F-102_zep-lost-isles-terrain # Off by default (the Lost Isles' phase terrain; requires F-013 and F-010, a core patch + recompile, a client that draws terrain swaps, client assets and server maps, see its readme; keep after F-013)
+#F-153_cata-world-phase # Off by default (the "Cataclysm World" aura shows Cataclysm's Eastern Kingdoms and Kalimdor where Open Azeroth keeps WotLK's; requires F-152 and F-010, client tiles and server maps, see its readme)
+#F-133_mop-pandaria # Off by default (Pandaria's terrain from the squished client's Patch-5.mpq, terrain only; needs server map files, see its readme; keep after F-010; not with F-080)
+#F-134_mop-wandering-isle # Off by default (the Wandering Isle, map 860, terrain only; client files from WHE-common, server map files, see its readme; keep after F-010)
+#F-137_exiles-reach # Off by default (Exile's Reach, retail's map 2175, terrain only; client files from WHE-common's patch-ER.MPQ, server map files, see its readme; keep after F-010)
+#F-145_draenor # Off by default (Draenor, Warlords of Draenor's map 1116, terrain, retail's zones, creatures and gathering nodes from LegionCore (no quests); client files from WHE-common, server map files, see its readme; keep after F-010)
+#F-146_broken-isles # Off by default (the Broken Isles, Legion's map 1220, terrain, retail's zones, creatures and gathering nodes from LegionCore (no quests); client files from WHE-common, server map files, see its readme; keep after F-010)
+#F-147_kul-tiras # Off by default (Kul Tiras, Battle for Azeroth's map 1643, terrain, retail's zones, creatures and gathering nodes from BfaCore (no quests); client files from WHE-common, server map files, see its readme; keep after F-010)
+#F-148_zandalar # Off by default (Zandalar, Battle for Azeroth's map 1642, terrain, retail's zones, creatures and gathering nodes from BfaCore (no quests); client files from WHE-common, server map files, see its readme; keep after F-010)
+#F-155_dragon-isles # Off by default (the Dragon Isles, Dragonflight's map 2444: terrain, buildings and doodads, retail's zones, creatures and gathering nodes from Dekk-Core (no quests); client files from WHE-common, server map files, see its readme; keep after F-010)
+#F-156_khaz-algar # Off by default (Khaz Algar, The War Within's surface map 2552 and underground map 2601: terrain, buildings and doodads, retail's zones, creatures from TrinityCore's TDB (incomplete, no quests); client files from WHE-common, server map files, see its readme; keep after F-010)
+#F-157_zephras-isle # Off by default (Zephras Isle, WoW Forever's map 2991: terrain, buildings and doodads, Forever's zones, minimap, creatures, objects and gathering nodes; client files from WHE-common, server map files, see its readme)
+#F-158_isle-of-thunder # Off by default (the Isle of Thunder, Mists of Pandaria's map 1064: terrain, buildings and doodads, retail's zones, minimap, world map, NPCs and quests from DynastyCore; requires F-133; client files from WHE-common, server map files, see its readme; keep after F-010 and F-133)
+#F-159_argus # Off by default (Argus, Legion's map 1669: Krokuun, Eredath, Antoran Wastes; terrain, buildings and doodads, retail's zones, minimap, world maps, creatures and gathering nodes from LegionCore (no quests); client files from WHE-common, server map files, see its readme; keep after F-010)
+#F-160_nazjatar # Off by default (Nazjatar, Battle for Azeroth's map 1718: terrain, buildings and doodads, retail's zones, minimap, world map, creatures, gathering nodes, quests, gossip, vendors, trainers, flight paths, loot and equipment from Dekk-Core (no scripts); client files from WHE-common, server map files, see its readme; keep after F-010)
+#F-162_harandar # Off by default (Harandar, Midnight's map 2694's island, on the Eastern Kingdoms east of Eversong Woods: terrain, buildings and doodads, retail's zones, minimap, zone map and continent map art, Explore Harandar, creatures from TrinityCore's TDB (incomplete, no quests); client files from WHE-common, server map files, see its readme; keep after F-010)
+#F-166_shadowlands # Off by default (the Shadowlands, Shadowlands' map 2222: Oribos, Bastion, Maldraxxus, Ardenweald, Revendreth, the Maw, Korthia; terrain, buildings and doodads, retail's zones, minimap and zone maps, creatures and gathering nodes from Shadowlands Dekk-Core (no quests), mage teleport/portal to Oribos; client files from WHE-common, server map files, see its readme; keep after F-010)
+#F-167_maelstrom # Off by default (the Maelstrom, map 1469 (F-010's shaman order hall): creatures and props from LegionCore (no quests, trainers or portals); client files from WHE-common, see its readme; keep after F-010)
+#F-161_turtle-world # Off by default (untested; the "Turtle World" aura shows Turtle WoW's Eastern Kingdoms and Kalimdor with its NPCs, quests and items in their own phase, plus Turtle's own maps; requires F-152 and F-010, client files from WHE-common and server maps, see its readme; keep after F-010, F-133 and F-153)
+#F-173_forever-world # Off by default (untested; the "Forever World" aura shows WoW Forever's Eastern Kingdoms and Kalimdor where they differ from Open Azeroth's; terrain only, the Forever Mirror turns it on and off; requires F-152 and F-010, client files from WHE-common and server maps, see its readme; keep before F-164)
+#F-149_retail-world-map # Off by default (retail's World and Cosmic maps with Open Azeroth's Eastern Kingdoms and Kalimdor, Northrend, Pandaria, Draenor, the Broken Isles, Kul Tiras and Zandalar; requires F-010 and F-145..F-148, client files and interface from WHE-common, a client from 2026-11-23 on; keep after F-133 and F-148)
+#F-164_seamless-continents # Off by default (untested; sail, swim or fly between the nine continents without a loading screen: sea maps 9000-9018 and handoff rules for mod-seamless-ocean; needs the wowdecomp client from f5036fb0, patch-Seamless.MPQ, the core with Map::SeamlessTransfer and the sea maps' server grids, see its readme; keep after the continents' modpaks)
+#F-176_deeprun-tram-doorways # Off by default (untested; walk into and out of the Deeprun Tram from Stormwind and Ironforge without a loading screen: doorway rules for mod-seamless-ocean; needs the module and core with doorways, the matching wowdecomp client for every player, Open Azeroth and client files from WHE-common, see its readme)
+# END ADDITIONAL MAPS #
+
+#F-130_cata-gilneas-start # Off by default (tentative, untested; the Worgen start in Gilneas, from Neltharion; requires F-010, F-024 and F-027, a core patch + recompile and client assets, see its readme; keep after F-002 and F-013)
+#F-138_gnomey-helper # Off by default (Project Neltharion's Gnomey in Gilneas City, a vendor of free 36-slot bags and other conveniences; not Cataclysm content, formerly in F-130)
+#F-139_cata-flight-paths # Off by default (tentative, untested; Cataclysm's flight paths and flight masters on Open Azeroth's world; requires F-010, a core patch + recompile and WHE-common's assets, see its readme; keep after F-010, F-130 and F-137)
+#F-175_cata-world-content # Off by default (untested; Cataclysm's NPCs, objects and quests of the old world in F-153's Cataclysm World phase, from Neltharion's 4.3.4 world database; requires F-153 (and F-152, F-010) and F-013's core patch with GoblinStartZone.Enable = 1, see its readme)
+#F-141_cata-glue-scenes # Off by default (Cataclysm's Gnome and Troll character creation and select scenes; client files only, from WHE-common; needs the 2026-11-21 client)
+#F-140_hidden-transports # Off by default (transports shown only once a quest is done, e.g. the regular Pandaria services after the first trip; a core patch + recompile; keep after the modpaks whose transports it hides)
+#F-142_kezan-zeppelin # Off by default (tentative, untested; a zeppelin between Bladefist Bay and Kezan and an elevator in Kezan's zeppelin tower; requires F-010 and Open Azeroth maps from 2026-11-21 on, see its readme; keep after F-010)
+#F-144_open-sea-transports # Off by default (tentative, untested; the stock transports between Kalimdor, the Eastern Kingdoms and Northrend sail and fly the whole way; requires F-010 and Open Azeroth's sea tiles, see its readme; keep after F-010; not with F-076's vanilla_transports, which sends The Bravery to Menethil)
+#F-100_hero_class # Off by default (tentative, untested; a class that can use any trainer and any talent tree; needs the core and client patches and its interface files; keep after the race modpaks, F-002 and F-010)
+#F-172_demon-hunter # Off by default (work in progress, untested; the Demon Hunter, class 12, a hero class for the elf races; core patch so far; keep after F-171, the race modpaks and F-002)
 #F-087_undead_paladin # Off by default (playable Undead paladins with Forsaken paladin mounts; keep after F-026 and F-002)
 #F-003_mod-faction-free # Off by default (core patch in patches/core)
 #F-088_mod-two-names # Off by default (hooks for the separate mod-two-names module; core patch in patches/core, client patch in patches/client)
 F-089_server-qol # No fatigue and higher .modify limits (core patches in patches/core); comment out for stock behaviour
 F-090_mmaps-generator-fixes # mmaps_generator buffer fixes for map ids of 1000 and up (core patch in patches/core)
+F-163_flight-dismount # Dismounting a flying mount mid-air keeps its momentum (client patch in patches/client); comment out for stock behaviour
+F-165_client-performance # Fewer loading stutters and a cheaper mouse-over lookup (client patch in patches/client); comment out for stock behaviour
+#F-174_talent-specs # Off by default (up to 8 talent specializations, TalentSpecs.Max in worldserver.conf; core patch + recompile, and every player needs the client and interface patches, see its readme; keep after F-026)
+#F-135_quest-log-size # Off by default (quest log of up to 255 quests, Quests.LogSize in worldserver.conf; core patch + recompile, and every player needs the client and interface patches, see its readme)
 F-093_racial-mount-vendors # Goblin and Worgen racial mount vendors, for the race modpaks in the manifest; comment out if you don't want them
 #F-092_racial-mount-merchant # Off by default (neutral vendor in Booty Bay selling the racial mounts of enabled races; keep after every race modpak)
 #F-075_mod-individual-progression # Off by default (for mod-individual-progression: needs its world SQL applied first, patch in patches/individual-progression; keep it last)
 #F-076_mod-individual-progression_extras # Off by default (mod-individual-progression's optional SQL and DBCs; one file per feature, delete the ones you don't want, see its readme)
+F-151_cata-languages # Cataclysm's and retail's languages, for the race modpaks in the manifest (keep after them); core patch + recompile and DBCTool's languagewords meta, see its readme
+#F-150_archaeology # Off by default (work in progress: Cataclysm's Archaeology data, no server side or UI yet; needs DBCTool's research metas, see its readme)
 #F-128_hunter-starting-pets # Off by default (hunters start with a Cataclysm-style pet per race; needs a recompile, see its readme)
+#F-177_maid-costumes # Off by default (untested; two maid costumes as statless cloth items, .additem only; client files from WHE-common, see its readme)
 # END ADDITIONAL MODS #

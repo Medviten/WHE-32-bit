@@ -1,0 +1,316 @@
+diff --git a/src/server/game/Entities/Player/Player.cpp b/src/server/game/Entities/Player/Player.cpp
+index 004a5a4..9327cc8 100644
+--- a/src/server/game/Entities/Player/Player.cpp
++++ b/src/server/game/Entities/Player/Player.cpp
+@@ -482,6 +482,12 @@ void Player::CleanupsBeforeDelete(bool finalCleanup)
+     Unit::CleanupsBeforeDelete(finalCleanup);
+ }
+ 
++// Custom: WHE custom class support
++uint32 Player::GetClassStartLevel(uint8 classId)
++{
++    return IsHeroClass(classId) ? sWorld->getIntConfig(CONFIG_START_HEROIC_PLAYER_LEVEL) : sWorld->getIntConfig(CONFIG_START_PLAYER_LEVEL);
++}
++
+ bool Player::Create(ObjectGuid::LowType guidlow, CharacterCreateInfo* createInfo)
+ {
+     // FIXME: outfitId not used in player creating
+@@ -570,9 +576,10 @@ bool Player::Create(ObjectGuid::LowType guidlow, CharacterCreateInfo* createInfo
+     SetUInt32Value(PLAYER_FIELD_YESTERDAY_CONTRIBUTION, 0);
+ 
+     // set starting level
+-    uint32 start_level = !IsClass(CLASS_DEATH_KNIGHT, CLASS_CONTEXT_INIT)
+-                         ? sWorld->getIntConfig(CONFIG_START_PLAYER_LEVEL)
+-                         : sWorld->getIntConfig(CONFIG_START_HEROIC_PLAYER_LEVEL);
++    // Custom: WHE custom class support, GetClassStartLevel (hero classes besides the Death Knight)
++    uint32 start_level = IsClass(CLASS_DEATH_KNIGHT, CLASS_CONTEXT_INIT)
++                         ? sWorld->getIntConfig(CONFIG_START_HEROIC_PLAYER_LEVEL)
++                         : GetClassStartLevel(getClass());
+ 
+     if (GetSession()->HasPermission(rbac::RBAC_PERM_USE_START_GM_LEVEL))
+     {
+@@ -585,7 +592,8 @@ bool Player::Create(ObjectGuid::LowType guidlow, CharacterCreateInfo* createInfo
+ 
+     InitRunes();
+ 
+-    SetUInt32Value(PLAYER_FIELD_COINAGE, !IsClass(CLASS_DEATH_KNIGHT, CLASS_CONTEXT_INIT)
++    // Custom: WHE custom class support, every hero class gets the heroic money
++    SetUInt32Value(PLAYER_FIELD_COINAGE, !IsClass(CLASS_DEATH_KNIGHT, CLASS_CONTEXT_INIT) && !IsHeroClass(getClass())
+                                          ? sWorld->getIntConfig(CONFIG_START_PLAYER_MONEY)
+                                          : sWorld->getIntConfig(CONFIG_START_HEROIC_PLAYER_MONEY));
+     SetHonorPoints(sWorld->getIntConfig(CONFIG_START_HONOR_POINTS));
+@@ -650,7 +658,7 @@ bool Player::Create(ObjectGuid::LowType guidlow, CharacterCreateInfo* createInfo
+                 switch (iProto->Spells[0].SpellCategory)
+                 {
+                     case SPELL_CATEGORY_FOOD:                                // food
+-                        count = IsClass(CLASS_DEATH_KNIGHT, CLASS_CONTEXT_INIT) ? 10 : 4;
++                        count = IsClass(CLASS_DEATH_KNIGHT, CLASS_CONTEXT_INIT) || IsHeroClass(getClass()) ? 10 : 4; // Custom: every hero class
+                         break;
+                     case SPELL_CATEGORY_DRINK:                                // drink
+                         count = 2;
+@@ -5341,8 +5349,9 @@ void Player::GetDodgeFromAgility(float& diminishing, float& nondiminishing)
+     float bonus_agility = GetStat(STAT_AGILITY) - base_agility;
+ 
+     // calculate diminishing (green in char screen) and non-diminishing (white) contribution
+-    diminishing = 100.0f * bonus_agility * dodgeRatio->ratio * crit_to_dodge[pclass - 1];
+-    nondiminishing = 100.0f * (dodge_base[pclass - 1] + base_agility * dodgeRatio->ratio * crit_to_dodge[pclass - 1]);
++    uint32 const statClass = GetStatTemplateClass(pclass); // Custom: WHE custom class support
++    diminishing = 100.0f * bonus_agility * dodgeRatio->ratio * crit_to_dodge[statClass - 1];
++    nondiminishing = 100.0f * (dodge_base[statClass - 1] + base_agility * dodgeRatio->ratio * crit_to_dodge[statClass - 1]);
+ }
+ 
+ float Player::GetSpellCritFromIntellect()
+@@ -12179,7 +12188,7 @@ void Player::LearnDefaultSkill(uint32 skillId, uint16 rank)
+             {
+                 skillValue = maxValue;
+             }
+-            else if (IsClass(CLASS_DEATH_KNIGHT, CLASS_CONTEXT_SKILL))
++            else if (IsClass(CLASS_DEATH_KNIGHT, CLASS_CONTEXT_SKILL) || IsHeroClass(getClass())) // Custom: every hero class
+             {
+                 skillValue = std::min(std::max<uint16>({ 1, uint16((GetLevel() - 1) * 5) }), maxValue);
+             }
+@@ -12212,7 +12221,7 @@ void Player::LearnDefaultSkill(uint32 skillId, uint16 rank)
+             {
+                 skillValue = maxValue;
+             }
+-            else if (IsClass(CLASS_DEATH_KNIGHT, CLASS_CONTEXT_SKILL))
++            else if (IsClass(CLASS_DEATH_KNIGHT, CLASS_CONTEXT_SKILL) || IsHeroClass(getClass())) // Custom: every hero class
+             {
+                 skillValue = std::min(std::max<uint16>({ uint16(1), uint16((GetLevel() - 1) * 5) }), maxValue);
+             }
+diff --git a/src/server/game/Entities/Player/Player.h b/src/server/game/Entities/Player/Player.h
+index cc1f42b..36dc8fb 100644
+--- a/src/server/game/Entities/Player/Player.h
++++ b/src/server/game/Entities/Player/Player.h
+@@ -1120,6 +1120,8 @@ public:
+     [[nodiscard]] time_t GetSummonExpireTimer() const { return m_summon_expire; }
+ 
+     bool Create(ObjectGuid::LowType guidlow, CharacterCreateInfo* createInfo);
++    // Custom: WHE custom class support, the level a new character of the class starts at
++    static uint32 GetClassStartLevel(uint8 classId);
+ 
+     void Update(uint32 time) override;
+ 
+diff --git a/src/server/game/Entities/Unit/StatSystem.cpp b/src/server/game/Entities/Unit/StatSystem.cpp
+index 24c025a..3564735 100644
+--- a/src/server/game/Entities/Unit/StatSystem.cpp
++++ b/src/server/game/Entities/Unit/StatSystem.cpp
+@@ -746,7 +746,7 @@ float Player::GetMissPercentageFromDefence() const
+     diminishing += (int32(GetRatingBonusValue(CR_DEFENSE_SKILL))) * 0.04f;
+ 
+     // apply diminishing formula to diminishing miss chance
+-    uint32 pclass = getClass() - 1;
++    uint32 pclass = GetStatTemplateClass(getClass()) - 1; // Custom: WHE custom class support
+     return nondiminishing + (diminishing * miss_cap[pclass] / (diminishing + miss_cap[pclass] * m_diminishing_k[pclass]));
+ }
+ 
+@@ -770,7 +770,7 @@ void Player::UpdateParryPercentage()
+     // No parry
+     float value = 0.0f;
+     m_realParry = 0.0f;
+-    uint32 pclass = getClass() - 1;
++    uint32 pclass = GetStatTemplateClass(getClass()) - 1; // Custom: WHE custom class support
+     if (CanParry() && parry_cap[pclass] > 0.0f)
+     {
+         float nondiminishing  = 5.0f;
+@@ -823,7 +823,7 @@ void Player::UpdateDodgePercentage()
+     // Dodge from rating
+     diminishing += GetRatingBonusValue(CR_DODGE);
+     // apply diminishing formula to diminishing dodge chance
+-    uint32 pclass = getClass() - 1;
++    uint32 pclass = GetStatTemplateClass(getClass()) - 1; // Custom: WHE custom class support
+     m_realDodge = nondiminishing + (diminishing * dodge_cap[pclass] / (diminishing + dodge_cap[pclass] * m_diminishing_k[pclass]));
+ 
+     m_realDodge = m_realDodge < 0.0f ? 0.0f : m_realDodge;
+diff --git a/src/server/game/Globals/ObjectMgr.cpp b/src/server/game/Globals/ObjectMgr.cpp
+index 6f82eb7..d0c408f 100644
+--- a/src/server/game/Globals/ObjectMgr.cpp
++++ b/src/server/game/Globals/ObjectMgr.cpp
+@@ -37,6 +37,7 @@
+ #include "Log.h"
+ #include "MapMgr.h"
+ #include "Pet.h"
++#include "Player.h" // Custom: WHE custom class support, Player::GetClassStartLevel
+ #include "PoolMgr.h"
+ #include "RaceMgr.h"
+ #include "ReputationMgr.h"
+@@ -4877,15 +4878,20 @@ void ObjectMgr::LoadPlayerInfo()
+                 if (sWorld->getIntConfig(CONFIG_EXPANSION) < EXPANSION_WRATH_OF_THE_LICH_KING && class_ == CLASS_DEATH_KNIGHT)
+                     continue;
+ 
++                // Custom: WHE custom class support, stats are required from the class's start level (Player::GetClassStartLevel),
++                // the heroic one for every hero class instead of the Death Knight only
++                uint32 const classStartLevel = Player::GetClassStartLevel(class_);
++                bool const heroClass = IsHeroClass(class_);
++
+                 // fatal error if no initial stats data
+-                if (!info->levelInfo || (info->levelInfo[sWorld->getIntConfig(CONFIG_START_PLAYER_LEVEL) - 1].stats[0] == 0 && class_ != CLASS_DEATH_KNIGHT) || (info->levelInfo[sWorld->getIntConfig(CONFIG_START_HEROIC_PLAYER_LEVEL) - 1].stats[0] == 0 && class_ == CLASS_DEATH_KNIGHT))
++                if (!info->levelInfo || info->levelInfo[classStartLevel - 1].stats[0] == 0)
+                 {
+                     LOG_ERROR("sql.sql", "Race {} class {} initial level does not have stats data!", race, class_);
+                     exit(1);
+                 }
+ 
+                 // fatal error if no initial health/mana data
+-                if (!pClassInfo->levelInfo || (pClassInfo->levelInfo[sWorld->getIntConfig(CONFIG_START_PLAYER_LEVEL) - 1].basehealth == 0 && class_ != CLASS_DEATH_KNIGHT) || (pClassInfo->levelInfo[sWorld->getIntConfig(CONFIG_START_HEROIC_PLAYER_LEVEL) - 1].basehealth == 0 && class_ == CLASS_DEATH_KNIGHT))
++                if (!pClassInfo->levelInfo || pClassInfo->levelInfo[classStartLevel - 1].basehealth == 0)
+                 {
+                     LOG_ERROR("sql.sql", "Class {} initial level does not have health/mana data!", class_);
+                     exit(1);
+@@ -4894,7 +4900,7 @@ void ObjectMgr::LoadPlayerInfo()
+                 // fill level gaps for stats
+                 for (uint8 level = 1; level < sWorld->getIntConfig(CONFIG_MAX_PLAYER_LEVEL); ++level)
+                 {
+-                    if ((info->levelInfo[level].stats[0] == 0 && class_ != CLASS_DEATH_KNIGHT) || (level >= sWorld->getIntConfig(CONFIG_START_HEROIC_PLAYER_LEVEL) && info->levelInfo[level].stats[0] == 0 && class_ == CLASS_DEATH_KNIGHT))
++                    if (info->levelInfo[level].stats[0] == 0 && (!heroClass || level >= classStartLevel))
+                     {
+                         LOG_ERROR("sql.sql", "Race {} class {} level {} does not have stats data. Using stats data of level {}.", race, class_, level + 1, level);
+                         info->levelInfo[level] = info->levelInfo[level - 1];
+@@ -4904,7 +4910,7 @@ void ObjectMgr::LoadPlayerInfo()
+                 // fill level gaps for health/mana
+                 for (uint8 level = 1; level < sWorld->getIntConfig(CONFIG_MAX_PLAYER_LEVEL); ++level)
+                 {
+-                    if ((pClassInfo->levelInfo[level].basehealth == 0 && class_ != CLASS_DEATH_KNIGHT) || (level >= sWorld->getIntConfig(CONFIG_START_HEROIC_PLAYER_LEVEL) && pClassInfo->levelInfo[level].basehealth == 0 && class_ == CLASS_DEATH_KNIGHT))
++                    if (pClassInfo->levelInfo[level].basehealth == 0 && (!heroClass || level >= classStartLevel))
+                     {
+                         LOG_ERROR("sql.sql", "Class {} level {} does not have health/mana data. Using stats data of level {}.", class_, level + 1, level);
+                         pClassInfo->levelInfo[level] = pClassInfo->levelInfo[level - 1];
+diff --git a/src/server/game/Handlers/CharacterHandler.cpp b/src/server/game/Handlers/CharacterHandler.cpp
+index 8a43e20..dd901df 100644
+--- a/src/server/game/Handlers/CharacterHandler.cpp
++++ b/src/server/game/Handlers/CharacterHandler.cpp
+@@ -436,7 +436,8 @@ void WorldSession::HandleCharCreateOpcode(WorldPacket& recvData)
+ 
+     // speedup check for heroic class disabled case
+     uint32 heroic_free_slots = sWorld->getIntConfig(CONFIG_HEROIC_CHARACTERS_PER_REALM);
+-    if (heroic_free_slots == 0 && !HasPermission(rbac::RBAC_PERM_SKIP_CHECK_CHARACTER_CREATION_DEATH_KNIGHT) && createInfo->Class == CLASS_DEATH_KNIGHT)
++    // Custom: WHE custom class support, IsHeroClass instead of Death Knight only (also below)
++    if (heroic_free_slots == 0 && !HasPermission(rbac::RBAC_PERM_SKIP_CHECK_CHARACTER_CREATION_DEATH_KNIGHT) && IsHeroClass(createInfo->Class))
+     {
+         SendCharCreate(CHAR_CREATE_UNIQUE_CLASS_LIMIT);
+         return;
+@@ -444,7 +445,7 @@ void WorldSession::HandleCharCreateOpcode(WorldPacket& recvData)
+ 
+     // speedup check for heroic class disabled case
+     uint32 req_level_for_heroic = sWorld->getIntConfig(CONFIG_CHARACTER_CREATING_MIN_LEVEL_FOR_HEROIC_CHARACTER);
+-    if (!HasPermission(rbac::RBAC_PERM_SKIP_CHECK_CHARACTER_CREATION_DEATH_KNIGHT) && createInfo->Class == CLASS_DEATH_KNIGHT
++    if (!HasPermission(rbac::RBAC_PERM_SKIP_CHECK_CHARACTER_CREATION_DEATH_KNIGHT) && IsHeroClass(createInfo->Class)
+         && req_level_for_heroic > sWorld->getIntConfig(CONFIG_MAX_PLAYER_LEVEL) && !HasAccountFlag(ACCOUNT_FLAG_DEATH_KNIGHT_OK))
+     {
+         SendCharCreate(CHAR_CREATE_LEVEL_REQUIREMENT);
+@@ -516,7 +517,9 @@ void WorldSession::HandleCharCreateOpcode(WorldPacket& recvData)
+             bool hasHeroicReqLevel = (heroicReqLevel == 0) || deathKnightFlagAlreadySet;
+             bool allowTwoSideAccounts = !sWorld->IsPvPRealm() || sWorld->getBoolConfig(CONFIG_ALLOW_TWO_SIDE_ACCOUNTS) || HasPermission(rbac::RBAC_PERM_TWO_SIDE_CHARACTER_CREATION);
+             uint32 skipCinematics = sWorld->getIntConfig(CONFIG_SKIP_CINEMATICS);
+-            bool checkDeathKnightReqs = !HasPermission(rbac::RBAC_PERM_SKIP_CHECK_CHARACTER_CREATION_DEATH_KNIGHT) && createInfo->Class == CLASS_DEATH_KNIGHT;
++            // Custom: WHE custom class support, every hero class; HeroicCharactersPerRealm counts characters of the class
++            // being created, so a Death Knight doesn't use up the slot of another hero class
++            bool checkDeathKnightReqs = !HasPermission(rbac::RBAC_PERM_SKIP_CHECK_CHARACTER_CREATION_DEATH_KNIGHT) && IsHeroClass(createInfo->Class);
+ 
+             if (result)
+             {
+@@ -529,7 +532,7 @@ void WorldSession::HandleCharCreateOpcode(WorldPacket& recvData)
+                 if (checkDeathKnightReqs)
+                 {
+                     uint8 accClass = field[2].Get<uint8>();
+-                    if (accClass == CLASS_DEATH_KNIGHT)
++                    if (accClass == createInfo->Class) // Custom: per hero class
+                     {
+                         if (freeDeathKnightSlots > 0)
+                             --freeDeathKnightSlots;
+@@ -566,7 +569,7 @@ void WorldSession::HandleCharCreateOpcode(WorldPacket& recvData)
+ 
+                 // search same race for cinematic or same class if need
+                 /// @todo check if cinematic already shown? (already logged in?; cinematic field)
+-                while ((skipCinematics == 1 && !haveSameRace) || createInfo->Class == CLASS_DEATH_KNIGHT)
++                while ((skipCinematics == 1 && !haveSameRace) || IsHeroClass(createInfo->Class)) // Custom: IsHeroClass
+                 {
+                     if (!result->NextRow())
+                         break;
+@@ -580,7 +583,7 @@ void WorldSession::HandleCharCreateOpcode(WorldPacket& recvData)
+                     if (checkDeathKnightReqs)
+                     {
+                         uint8 acc_class = field[2].Get<uint8>();
+-                        if (acc_class == CLASS_DEATH_KNIGHT)
++                        if (acc_class == createInfo->Class) // Custom: per hero class
+                         {
+                             if (freeDeathKnightSlots > 0)
+                                 --freeDeathKnightSlots;
+@@ -684,7 +687,7 @@ void WorldSession::HandleCharCreateOpcode(WorldPacket& recvData)
+             });
+         };
+ 
+-        if (allowTwoSideAccounts && !skipCinematics && createInfo->Class != CLASS_DEATH_KNIGHT)
++        if (allowTwoSideAccounts && !skipCinematics && !IsHeroClass(createInfo->Class)) // Custom: IsHeroClass
+         {
+             finalizeCharacterCreation(PreparedQueryResult(nullptr));
+             return;
+@@ -692,7 +695,7 @@ void WorldSession::HandleCharCreateOpcode(WorldPacket& recvData)
+ 
+         CharacterDatabasePreparedStatement* stmt = CharacterDatabase.GetPreparedStatement(CHAR_SEL_CHAR_CREATE_INFO);
+         stmt->SetData(0, GetAccountId());
+-        stmt->SetData(1, (skipCinematics == 1 || createInfo->Class == CLASS_DEATH_KNIGHT) ? 10 : 1);
++        stmt->SetData(1, (skipCinematics == 1 || IsHeroClass(createInfo->Class)) ? 10 : 1); // Custom: IsHeroClass
+         queryCallback.WithPreparedCallback(std::move(finalizeCharacterCreation)).SetNextQuery(CharacterDatabase.AsyncQuery(stmt));
+     }));
+ }
+diff --git a/src/server/scripts/Commands/cs_reset.cpp b/src/server/scripts/Commands/cs_reset.cpp
+index bc61aa5..6dcfbbb 100644
+--- a/src/server/scripts/Commands/cs_reset.cpp
++++ b/src/server/scripts/Commands/cs_reset.cpp
+@@ -147,9 +147,10 @@ public:
+         uint8 oldLevel = playerTarget->GetLevel();
+ 
+         // set starting level
+-        uint32 startLevel = !playerTarget->IsClass(CLASS_DEATH_KNIGHT, CLASS_CONTEXT_INIT)
+-                            ? sWorld->getIntConfig(CONFIG_START_PLAYER_LEVEL)
+-                            : sWorld->getIntConfig(CONFIG_START_HEROIC_PLAYER_LEVEL);
++        // Custom: WHE custom class support, Player::GetClassStartLevel
++        uint32 startLevel = playerTarget->IsClass(CLASS_DEATH_KNIGHT, CLASS_CONTEXT_INIT)
++                            ? sWorld->getIntConfig(CONFIG_START_HEROIC_PLAYER_LEVEL)
++                            : Player::GetClassStartLevel(playerTarget->getClass());
+ 
+         playerTarget->_ApplyAllLevelScaleItemMods(false);
+         playerTarget->SetLevel(startLevel);
+diff --git a/src/server/shared/SharedDefines.h b/src/server/shared/SharedDefines.h
+index 502a8a7..94568f8 100644
+--- a/src/server/shared/SharedDefines.h
++++ b/src/server/shared/SharedDefines.h
+@@ -137,9 +137,35 @@ enum Classes
+ };
+ 
+ // max+1 for player class
+-#define MAX_CLASSES       12
++// Custom: WHE custom class support, class ids up to 31 (stock 12): every class mask is 32 bits, and bit 31 is the sign of
++// the int32 ones, where -1 means all classes
++#define MAX_CLASSES       32
+ 
+-#define CLASSMASK_ALL_PLAYABLE \
++// Custom: WHE custom class support. A class modpak declares its class id here, outside the Classes enum, and extends the
++// hooks below, so its core patch doesn't depend on other modpaks' edits to the enum or the per-class tables.
++
++// Custom: WHE custom class support, the playable classes past the stock ones
++#define CLASSMASK_CUSTOM_PLAYABLE 0
++
++// Custom: WHE custom class support, a class that starts at a higher level and counts against HeroicCharactersPerRealm
++// (Death Knight in stock, where every check named it)
++inline bool IsHeroClass(uint8 classId)
++{
++    return classId == CLASS_DEATH_KNIGHT;
++}
++
++// Custom: WHE custom class support, the stock class whose dodge, parry and miss values a class uses (the per-class
++// tables only hold the stock classes); a class past them without its own pick uses the Warrior's
++inline uint8 GetStatTemplateClass(uint8 classId)
++{
++    return classId <= CLASS_DRUID ? classId : uint8(CLASS_WARRIOR);
++}
++
++// Custom: WHE custom class support, the stock playable classes and CLASSMASK_CUSTOM_PLAYABLE
++#define CLASSMASK_ALL_PLAYABLE (CLASSMASK_STOCK_PLAYABLE | CLASSMASK_CUSTOM_PLAYABLE)
++
++// Custom: WHE custom class support, was CLASSMASK_ALL_PLAYABLE
++#define CLASSMASK_STOCK_PLAYABLE \
+     ((1<<(CLASS_WARRIOR-1))|(1<<(CLASS_PALADIN-1))|(1<<(CLASS_HUNTER-1))| \
+     (1<<(CLASS_ROGUE-1))  |(1<<(CLASS_PRIEST-1)) |(1<<(CLASS_SHAMAN-1))| \
+     (1<<(CLASS_MAGE-1))   |(1<<(CLASS_WARLOCK-1))|(1<<(CLASS_DRUID-1)) | \

@@ -1,0 +1,178 @@
+diff --git a/Interface/AddOns/Blizzard_TalentUI/Blizzard_TalentUI.lua b/Interface/AddOns/Blizzard_TalentUI/Blizzard_TalentUI.lua
+index 91585e6..a8c396c 100644
+--- a/Interface/AddOns/Blizzard_TalentUI/Blizzard_TalentUI.lua
++++ b/Interface/AddOns/Blizzard_TalentUI/Blizzard_TalentUI.lua
+@@ -61,6 +61,30 @@ local specs = {
+ 	},
+ };
+ 
++-- WHE F-174: talent specializations 3-8 (the client keeps up to 8 talent groups, the server's TalentSpecs.Max says
++-- how many a player can buy). Their tabs are PlayerSpecTab4-9 and sort between spec2 and petspec1.
++MAX_TALENT_GROUPS = 8;
++local EXTRA_SPEC_ORDINALS = { "Third", "Fourth", "Fifth", "Sixth", "Seventh", "Eighth" };
++local EXTRA_SPEC_SPELLS = { 14999418, 14999419, 14999420, 14999421, 14999422, 14999423 };
++for i, ordinal in ipairs(EXTRA_SPEC_ORDINALS) do
++	local talentGroup = i + 2;
++	specs["spec"..talentGroup] = {
++		name = ordinal.." Talents",
++		talentGroup = talentGroup,
++		unit = "player",
++		pet = false,
++		tooltip = ordinal.." Talents",
++		portraitUnit = "player",
++		defaultSpecTexture = "Interface\\Icons\\Ability_Marksmanship",
++		hasGlyphs = true,
++		glyphName = ordinal.." Glyphs",
++	};
++	if ( not tContains(TALENT_SORT_ORDER, "spec"..talentGroup) ) then
++		tinsert(TALENT_SORT_ORDER, talentGroup, "spec"..talentGroup);
++	end
++	TALENT_ACTIVATION_SPELLS[talentGroup] = EXTRA_SPEC_SPELLS[i];
++end
++
+ local specTabs = { };	-- filled in by PlayerSpecTab_OnLoad
+ local numSpecTabs = 0;
+ local selectedSpec = nil;
+@@ -73,6 +97,9 @@ local talentSpecInfoCache = {
+ 	["spec2"]		= { },
+ 	["petspec1"]	= { },
+ };
++for talentGroup = 3, MAX_TALENT_GROUPS do
++	talentSpecInfoCache["spec"..talentGroup] = { };	-- WHE F-174
++end
+ -- cache talent tab widths so we can resize tabs to fit for localization
+ local talentTabWidthCache = { };
+ 
+@@ -775,8 +802,12 @@ function PlayerTalentFrame_UpdateSpecs(activeTalentGroup, numTalentGroups, activ
+ 	local firstShownTab, lastShownTab;
+ 	local numShown = 0;
+ 	local offsetX = 0;
+-	for i = 1, numSpecTabs do
+-		local frame = _G["PlayerSpecTab"..i];
++	-- WHE F-174: tabs in TALENT_SORT_ORDER (PlayerSpecTab4-9, specs 3-8, go before the pet's PlayerSpecTab3), closer
++	-- together once there are more than 3 specs so 8 fit beside the frame
++	local specGap = numTalentGroups > 3 and -8 or -22;
++	for _, sortIndex in ipairs(TALENT_SORT_ORDER) do
++		local frame = specTabs[sortIndex];
++		if ( frame ) then
+ 		local specIndex = frame.specIndex;
+ 		local spec = specs[specIndex];
+ 		if ( PlayerSpecTab_Update(frame, activeTalentGroup, numTalentGroups, activePetTalentGroup, numPetTalentGroups) ) then
+@@ -796,7 +827,7 @@ function PlayerTalentFrame_UpdateSpecs(activeTalentGroup, numTalentGroups, activ
+ 				if ( spec.pet ~= specs[lastShownTab.specIndex].pet ) then
+ 					frame:SetPoint("TOPLEFT", lastShownTab, "BOTTOMLEFT", 0 + offsetX, -39);
+ 				else
+-					frame:SetPoint("TOPLEFT", lastShownTab, "BOTTOMLEFT", 0 + offsetX, -22);
++					frame:SetPoint("TOPLEFT", lastShownTab, "BOTTOMLEFT", 0 + offsetX, specGap);
+ 				end
+ 			end
+ 			lastShownTab = frame;
+@@ -806,6 +837,7 @@ function PlayerTalentFrame_UpdateSpecs(activeTalentGroup, numTalentGroups, activ
+ 				selectedSpec = nil;
+ 			end
+ 		end
++		end
+ 	end
+ 
+ 	if ( not selectedSpec ) then
+diff --git a/Interface/AddOns/Blizzard_TalentUI/Blizzard_TalentUI.xml b/Interface/AddOns/Blizzard_TalentUI/Blizzard_TalentUI.xml
+index bac385f..a013c1d 100644
+--- a/Interface/AddOns/Blizzard_TalentUI/Blizzard_TalentUI.xml
++++ b/Interface/AddOns/Blizzard_TalentUI/Blizzard_TalentUI.xml
+@@ -769,6 +769,96 @@
+ 					</OnLoad>
+ 				</Scripts>
+ 			</CheckButton>
++			<!-- WHE F-174: talent specialization 3; PlayerTalentFrame_UpdateSpecs places it -->
++			<CheckButton name="PlayerSpecTab4" inherits="PlayerSpecTabTemplate" id="4">
++				<Anchors>
++					<Anchor point="TOPLEFT" relativeTo="PlayerSpecTab2" relativePoint="BOTTOMLEFT">
++						<Offset>
++							<AbsDimension x="0" y="-8"/>
++						</Offset>
++					</Anchor>
++				</Anchors>
++				<Scripts>
++					<OnLoad>
++						PlayerSpecTab_Load(self, "spec3");
++					</OnLoad>
++				</Scripts>
++			</CheckButton>
++			<!-- WHE F-174: talent specialization 4; PlayerTalentFrame_UpdateSpecs places it -->
++			<CheckButton name="PlayerSpecTab5" inherits="PlayerSpecTabTemplate" id="5">
++				<Anchors>
++					<Anchor point="TOPLEFT" relativeTo="PlayerSpecTab4" relativePoint="BOTTOMLEFT">
++						<Offset>
++							<AbsDimension x="0" y="-8"/>
++						</Offset>
++					</Anchor>
++				</Anchors>
++				<Scripts>
++					<OnLoad>
++						PlayerSpecTab_Load(self, "spec4");
++					</OnLoad>
++				</Scripts>
++			</CheckButton>
++			<!-- WHE F-174: talent specialization 5; PlayerTalentFrame_UpdateSpecs places it -->
++			<CheckButton name="PlayerSpecTab6" inherits="PlayerSpecTabTemplate" id="6">
++				<Anchors>
++					<Anchor point="TOPLEFT" relativeTo="PlayerSpecTab5" relativePoint="BOTTOMLEFT">
++						<Offset>
++							<AbsDimension x="0" y="-8"/>
++						</Offset>
++					</Anchor>
++				</Anchors>
++				<Scripts>
++					<OnLoad>
++						PlayerSpecTab_Load(self, "spec5");
++					</OnLoad>
++				</Scripts>
++			</CheckButton>
++			<!-- WHE F-174: talent specialization 6; PlayerTalentFrame_UpdateSpecs places it -->
++			<CheckButton name="PlayerSpecTab7" inherits="PlayerSpecTabTemplate" id="7">
++				<Anchors>
++					<Anchor point="TOPLEFT" relativeTo="PlayerSpecTab6" relativePoint="BOTTOMLEFT">
++						<Offset>
++							<AbsDimension x="0" y="-8"/>
++						</Offset>
++					</Anchor>
++				</Anchors>
++				<Scripts>
++					<OnLoad>
++						PlayerSpecTab_Load(self, "spec6");
++					</OnLoad>
++				</Scripts>
++			</CheckButton>
++			<!-- WHE F-174: talent specialization 7; PlayerTalentFrame_UpdateSpecs places it -->
++			<CheckButton name="PlayerSpecTab8" inherits="PlayerSpecTabTemplate" id="8">
++				<Anchors>
++					<Anchor point="TOPLEFT" relativeTo="PlayerSpecTab7" relativePoint="BOTTOMLEFT">
++						<Offset>
++							<AbsDimension x="0" y="-8"/>
++						</Offset>
++					</Anchor>
++				</Anchors>
++				<Scripts>
++					<OnLoad>
++						PlayerSpecTab_Load(self, "spec7");
++					</OnLoad>
++				</Scripts>
++			</CheckButton>
++			<!-- WHE F-174: talent specialization 8; PlayerTalentFrame_UpdateSpecs places it -->
++			<CheckButton name="PlayerSpecTab9" inherits="PlayerSpecTabTemplate" id="9">
++				<Anchors>
++					<Anchor point="TOPLEFT" relativeTo="PlayerSpecTab8" relativePoint="BOTTOMLEFT">
++						<Offset>
++							<AbsDimension x="0" y="-8"/>
++						</Offset>
++					</Anchor>
++				</Anchors>
++				<Scripts>
++					<OnLoad>
++						PlayerSpecTab_Load(self, "spec8");
++					</OnLoad>
++				</Scripts>
++			</CheckButton>
+ 		</Frames>
+ 		<Scripts>
+ 			<OnShow function="PlayerTalentFrame_OnShow"/>

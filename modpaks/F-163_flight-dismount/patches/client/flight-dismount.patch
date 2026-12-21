@@ -1,0 +1,96 @@
+diff --git a/WoW/Source/Object/Movement.cpp b/WoW/Source/Object/Movement.cpp
+index 81c9c84e..0937b949 100644
+--- a/WoW/Source/Object/Movement.cpp
++++ b/WoW/Source/Object/Movement.cpp
+@@ -33,6 +33,13 @@
+ #include "WoW/Source/UIUtil/InputControl.h"
+ #include "WoW/Source/WorldClient/World.h"
+ #include "WoW/Source/WowSvcs/WowSvcsClient/ClientServices.h"
++// Custom: the local player's speed and time when a flight speed drop last hit them while flying, and the pitch and
++// fall start of their last mid-air dismount (see MOVEEVENT_UNSET_CAN_FLY and MOVEEVENT_SET_FLYING in
++// UpdatePlayerMovement)
++static float s_flightSpeedBeforeDrop;
++static uint32_t s_flightSpeedDropTime;
++static float s_dismountPitch;
++static float s_dismountFallStartZ = -1.0e30f;
+ 
+ static const float MAX_SHORT_RANGE_TELEPORT_SQUARED = 22500.0f;
+ 
+@@ -4951,6 +4958,13 @@ int32_t CMovement_C::UpdatePlayerMovement(uint32_t time) {
+                     break;
+ 
+                 case MOVEEVENT_SET_FLIGHT_SPEED:
++                    // Custom: remember the speed a flight speed drop takes away, so that a dismount that follows
++                    // (the server sends the drop just before unsetting can-fly) can keep it for the fall
++                    if ((this->m_flags & MOVEMENTFLAG_FLYING) && event->m_value < this->m_flightSpeed) {
++                        s_flightSpeedBeforeDrop = this->m_currentSpeed;
++                        s_flightSpeedDropTime = time;
++                    }
++
+                     this->ChangeFlightSpeed(event->m_value);
+                     sent = this->m_unit->ProcessLocalMoveEvent(time, CMSG_FORCE_FLIGHT_SPEED_CHANGE_ACK, event->m_needAck, event->m_value, event->m_ackCounter, 0, 255);
+                     break;
+@@ -5071,6 +5085,12 @@ int32_t CMovement_C::UpdatePlayerMovement(uint32_t time) {
+                     uint32_t flyFlags = this->m_flags;
+                     uint32_t flyFlags2 = this->m_flags2;
+ 
++                    // Custom: flying again (an instant remount) during the fall from a mid-air dismount picks up the
++                    // pitch the dismount levelled out, instead of starting level
++                    if ((this->m_flags & MOVEMENTFLAG_FALLING) && this->m_fallStartZ == s_dismountFallStartZ) {
++                        this->m_pitch = s_dismountPitch;
++                    }
++
+                     if (this->TryStartFlight()) {
+                         sent = this->FallStateChangedLocal(time, CMSG_MOVE_SET_FLY, flyFlags, flyFlags2, event->m_needAck, 0.0f);
+                         this->m_unit->UpdateObjectEffectMovementStates();
+@@ -5091,11 +5111,50 @@ int32_t CMovement_C::UpdatePlayerMovement(uint32_t time) {
+ 
+                 case MOVEEVENT_UNSET_CAN_FLY:
+                     if (this->m_flags & MOVEMENTFLAG_FLYING) {
++                        // Custom: dismounting a flying mount mid-air keeps the velocity it was flying at, the way a
++                        // fall keeps a ground mount's speed (stock drops to the unmounted flight speed first and
++                        // drops climb or dive). The flight velocity is plotted at the speed from before the drop;
++                        // its climb or dive becomes the fall's starting vertical velocity, like a jump's, for
++                        // gravity to slow or add to
++                        int32_t keepMomentum = time - s_flightSpeedDropTime <= 1000;
++                        C3Vector velocity(0.0f, 0.0f, 0.0f);
++                        float pitch = this->m_pitch;
++
++                        if (keepMomentum) {
++                            this->m_currentSpeed = s_flightSpeedBeforeDrop;
++                            this->PlotUnitMovement(100, &velocity, nullptr, nullptr);
++                        }
++
+                         this->StopFlying();
++
++                        if (keepMomentum && (this->m_flags & MOVEMENTFLAG_FALLING)) {
++                            float horizontal = sqrt(velocity.x * velocity.x + velocity.y * velocity.y);
++
++                            if (horizontal >= 0.00000095367432f) {
++                                this->m_moveDir = C3Vector(velocity.x / horizontal, velocity.y / horizontal, 0.0f);
++                                this->m_moveDir2D.x = this->m_moveDir.x;
++                                this->m_moveDir2D.y = this->m_moveDir.y;
++                            }
++
++                            this->m_currentSpeed = horizontal * 10.0f;
++                            this->m_fallVelocity = velocity.z * -10.0f;
++                        }
++
++                        if (this->m_flags & MOVEMENTFLAG_FALLING) {
++                            s_dismountPitch = pitch;
++                            s_dismountFallStartZ = this->m_fallStartZ;
++                        }
+                     }
+ 
+                     this->m_flags &= ~MOVEMENTFLAG_CAN_FLY;
+                     this->m_unit->ProcessLocalMoveEvent(time, CMSG_MOVE_SET_CAN_FLY_ACK, event->m_needAck, 0.0f, event->m_ackCounter, 0, 255);
++
++                    // Custom: the fall from a mid-air dismount plays the fall animation, as a knockback's does (stock
++                    // leaves the flying/swim animation playing until something else changes it)
++                    if ((this->m_flags & MOVEMENTFLAG_FALLING) && this->m_fallStartZ == s_dismountFallStartZ) {
++                        this->m_unit->PlayBaseAnimation(ANIM_FALL, 0);
++                    }
++
+                     break;
+ 
+                 case MOVEEVENT_TIME_SYNC:

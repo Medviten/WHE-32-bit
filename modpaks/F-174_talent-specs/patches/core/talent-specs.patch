@@ -1,0 +1,213 @@
+diff --git a/src/server/apps/worldserver/worldserver.conf.dist b/src/server/apps/worldserver/worldserver.conf.dist
+index bac5042dc..b26270780 100644
+--- a/src/server/apps/worldserver/worldserver.conf.dist
++++ b/src/server/apps/worldserver/worldserver.conf.dist
+@@ -2279,4 +2279,14 @@ MaxPlayerLevel = 80
+ MinDualSpecLevel = 40
+ 
++#
++#    TalentSpecs.Max
++#        Description: Number of talent specializations a player can have. Above 2, a class trainer
++#                     sells one more at a time, for the dual spec price, from MinDualSpecLevel on.
++#                     Specializations 3 and up need the WHE talent-specs client and spells (F-174).
++#        Range:       2-8
++#        Default:     8 - (2 is stock Dual Talent Specialization)
++
++TalentSpecs.Max = 8
++
+ #
+ #    WaterBreath.Timer
+diff --git a/src/server/database/Database/Implementation/CharacterDatabase.cpp b/src/server/database/Database/Implementation/CharacterDatabase.cpp
+index e181bc28b..a8d101f9e 100644
+--- a/src/server/database/Database/Implementation/CharacterDatabase.cpp
++++ b/src/server/database/Database/Implementation/CharacterDatabase.cpp
+@@ -553,4 +553,5 @@ void CharacterDatabaseConnection::DoPrepareStatements()
+                      "ON DUPLICATE KEY UPDATE specMask = VALUES(specMask)", CONNECTION_ASYNC);
+     PrepareStatement(CHAR_DEL_CHAR_ACTION_EXCEPT_SPEC, "DELETE FROM character_action WHERE spec<>? AND guid = ?", CONNECTION_ASYNC);
++    PrepareStatement(CHAR_DEL_CHAR_ACTION_FROM_SPEC, "DELETE FROM character_action WHERE spec>=? AND guid = ?", CONNECTION_ASYNC); // Custom: UpdateSpecCount
+ 
+     // Items that hold loot or money
+diff --git a/src/server/database/Database/Implementation/CharacterDatabase.h b/src/server/database/Database/Implementation/CharacterDatabase.h
+index 30029a2f0..c44db35b0 100644
+--- a/src/server/database/Database/Implementation/CharacterDatabase.h
++++ b/src/server/database/Database/Implementation/CharacterDatabase.h
+@@ -469,4 +469,5 @@ enum CharacterDatabaseStatements : uint32
+     CHAR_INS_CHAR_TALENT,
+     CHAR_DEL_CHAR_ACTION_EXCEPT_SPEC,
++    CHAR_DEL_CHAR_ACTION_FROM_SPEC, // Custom: UpdateSpecCount
+ 
+     CHAR_REP_CALENDAR_EVENT,
+diff --git a/src/server/game/Entities/Player/Player.cpp b/src/server/game/Entities/Player/Player.cpp
+index 56fd35290..577b32ca4 100644
+--- a/src/server/game/Entities/Player/Player.cpp
++++ b/src/server/game/Entities/Player/Player.cpp
+@@ -15730,5 +15730,5 @@ void Player::ActivateSpec(uint8 spec)
+         return;
+ 
+-    if (spec > GetSpecsCount())
++    if (spec >= GetSpecsCount()) // Custom: was >, which let spec == count through
+         return;
+ 
+diff --git a/src/server/game/Entities/Player/PlayerGossip.cpp b/src/server/game/Entities/Player/PlayerGossip.cpp
+index dc6a48924..261cd3592 100644
+--- a/src/server/game/Entities/Player/PlayerGossip.cpp
++++ b/src/server/game/Entities/Player/PlayerGossip.cpp
+@@ -24,4 +24,5 @@
+ #include "Pet.h"
+ #include "Player.h"
++#include "StringFormat.h"
+ #include "WorldSession.h"
+ 
+@@ -93,4 +94,9 @@ void Player::PrepareGossipMenu(WorldObject* source, uint32 menuId /*= 0*/, bool
+                     if (!(GetSpecsCount() == 1 && creature->CanResetTalents(this) && !(GetLevel() < sWorld->getIntConfig(CONFIG_MIN_DUALSPEC_LEVEL))))
+                         canTalk = false;
++                    // Custom: past dual spec, the purchase option sells one more spec at a time, up to TalentSpecs.Max
++                    if (!canTalk && itr->second.OptionType == GOSSIP_OPTION_LEARNDUALSPEC && GetSpecsCount() >= MAX_TALENT_SPECS_STOCK &&
++                        GetSpecsCount() < sWorld->getIntConfig(CONFIG_MAX_TALENT_SPECS) && creature->CanResetTalents(this) &&
++                        GetLevel() >= sWorld->getIntConfig(CONFIG_MIN_DUALSPEC_LEVEL))
++                        canTalk = true;
+                     break;
+                 case GOSSIP_OPTION_UNLEARNTALENTS:
+@@ -203,4 +209,11 @@ void Player::PrepareGossipMenu(WorldObject* source, uint32 menuId /*= 0*/, bool
+             }
+ 
++            // Custom: the purchase option past dual spec (TalentSpecs.Max); English only, the stock text says "Dual"
++            if (itr->second.OptionType == GOSSIP_OPTION_LEARNDUALSPEC && GetSpecsCount() >= MAX_TALENT_SPECS_STOCK)
++            {
++                strOptionText = Acore::StringFormat("Purchase a Talent Specialization ({} of {})", GetSpecsCount() + 1, sWorld->getIntConfig(CONFIG_MAX_TALENT_SPECS));
++                strBoxText = "Are you sure you wish to purchase another Talent Specialization?";
++            }
++
+             menu->GetGossipMenu().AddMenuItem(itr->second.OptionID, itr->second.OptionIcon, strOptionText, 0, itr->second.OptionType, strBoxText, itr->second.BoxMoney, itr->second.BoxCoded);
+             menu->GetGossipMenu().AddGossipMenuItemData(itr->second.OptionID, itr->second.ActionMenuID, itr->second.ActionPoiID);
+@@ -347,4 +360,13 @@ void Player::OnGossipSelect(WorldObject* source, uint32 gossipListId, uint32 men
+                 SendPreparedGossip(source);
+             }
++            // Custom: one more spec, up to TalentSpecs.Max (UpdateSpecCount teaches its switch spell)
++            else if (GetSpecsCount() >= MAX_TALENT_SPECS_STOCK && GetSpecsCount() < sWorld->getIntConfig(CONFIG_MAX_TALENT_SPECS) &&
++                     GetLevel() >= sWorld->getIntConfig(CONFIG_MIN_DUALSPEC_LEVEL))
++            {
++                UpdateSpecCount(GetSpecsCount() + 1);
++
++                PrepareGossipMenu(source, menuItemData->GossipActionMenuId);
++                SendPreparedGossip(source);
++            }
+             break;
+         case GOSSIP_OPTION_UNLEARNTALENTS:
+diff --git a/src/server/game/Entities/Player/PlayerUpdates.cpp b/src/server/game/Entities/Player/PlayerUpdates.cpp
+index a79f62b07..31ad28775 100644
+--- a/src/server/game/Entities/Player/PlayerUpdates.cpp
++++ b/src/server/game/Entities/Player/PlayerUpdates.cpp
+@@ -2268,6 +2268,10 @@ void Player::UpdateFallInformationIfNeed(MovementInfo const& minfo,
+ }
+ 
++// Custom: the spells that switch to talent specializations 3-8 (WHE F-174's Spell.dbc rows); 1 and 2 are stock 63645/63644
++static constexpr uint32 ActivateExtraSpecSpells[MAX_TALENT_SPECS - MAX_TALENT_SPECS_STOCK] = { 14999418, 14999419, 14999420, 14999421, 14999422, 14999423 };
++
+ void Player::UpdateSpecCount(uint8 count)
+ {
++    count = std::min<uint8>(count, MAX_TALENT_SPECS); // Custom: m_Glyphs has MAX_TALENT_SPECS rows
+     uint32 curCount = GetSpecsCount();
+     if (curCount == count)
+@@ -2284,15 +2288,22 @@ void Player::UpdateSpecCount(uint8 count)
+     {
+         _SaveActions(trans); // make sure the button list is cleaned up
+-        for (ActionButtonList::iterator itr = m_actionButtons.begin();
+-             itr != m_actionButtons.end(); ++itr)
+-        {
+-            stmt = CharacterDatabase.GetPreparedStatement(CHAR_INS_CHAR_ACTION);
+-            stmt->SetData(0, GetGUID().GetCounter());
+-            stmt->SetData(1, 1);
+-            stmt->SetData(2, itr->first);
+-            stmt->SetData(3, itr->second.GetAction());
+-            stmt->SetData(4, uint8(itr->second.GetType()));
+-            trans->Append(stmt);
+-        }
++        // Custom: every new spec starts with the current action bars, not only spec 2
++        for (uint8 spec = curCount; spec < count; ++spec)
++            for (ActionButtonList::iterator itr = m_actionButtons.begin();
++                 itr != m_actionButtons.end(); ++itr)
++            {
++                stmt = CharacterDatabase.GetPreparedStatement(CHAR_INS_CHAR_ACTION);
++                stmt->SetData(0, GetGUID().GetCounter());
++                stmt->SetData(1, spec);
++                stmt->SetData(2, itr->first);
++                stmt->SetData(3, itr->second.GetAction());
++                stmt->SetData(4, uint8(itr->second.GetType()));
++                trans->Append(stmt);
++            }
++
++        // Custom: a fresh spec has no glyphs (m_Glyphs may hold an earlier, removed spec's)
++        for (uint8 spec = curCount; spec < count; ++spec)
++            for (uint8 slot = 0; slot < MAX_GLYPH_SLOT_INDEX; ++slot)
++                m_Glyphs[spec][slot] = 0;
+     }
+     // Delete spec data for removed spec.
+@@ -2301,11 +2312,11 @@ void Player::UpdateSpecCount(uint8 count)
+         _SaveActions(trans);
+ 
++        // Custom: removes the bars of the specs past the new count; was every spec but the active one, which then
++        // became spec 0 (the same thing when going back to 1 spec, since ActivateSpec(0) ran above)
+         stmt = CharacterDatabase.GetPreparedStatement(
+-            CHAR_DEL_CHAR_ACTION_EXCEPT_SPEC);
+-        stmt->SetData(0, m_activeSpec);
++            CHAR_DEL_CHAR_ACTION_FROM_SPEC);
++        stmt->SetData(0, count);
+         stmt->SetData(1, GetGUID().GetCounter());
+         trans->Append(stmt);
+-
+-        m_activeSpec = 0;
+     }
+ 
+@@ -2313,4 +2324,18 @@ void Player::UpdateSpecCount(uint8 count)
+ 
+     SetSpecsCount(count);
++    SetNeedToSaveGlyphs(true); // Custom: _SaveGlyphs writes a row per spec
++
++    // Custom: the switch spells of specs 3-8 come and go with the specs (63680 teaches the stock two)
++    for (uint8 spec = MAX_TALENT_SPECS_STOCK; spec < MAX_TALENT_SPECS; ++spec)
++    {
++        uint32 spellId = ActivateExtraSpecSpells[spec - MAX_TALENT_SPECS_STOCK];
++        if (spec < count)
++        {
++            if (!HasSpell(spellId))
++                learnSpell(spellId);
++        }
++        else if (HasSpell(spellId))
++            removeSpell(spellId, SPEC_MASK_ALL, false);
++    }
+ 
+     SendTalentsInfoData(false);
+diff --git a/src/server/game/World/WorldConfig.cpp b/src/server/game/World/WorldConfig.cpp
+index 2cfe1b526..fe8c10495 100644
+--- a/src/server/game/World/WorldConfig.cpp
++++ b/src/server/game/World/WorldConfig.cpp
+@@ -245,4 +245,6 @@ void WorldConfig::BuildConfigCache()
+ 
+     SetConfigValue<uint32>(CONFIG_MIN_DUALSPEC_LEVEL, "MinDualSpecLevel", 40);
++    // Custom: talent specializations a player can buy, 2 (stock) to MAX_TALENT_SPECS
++    SetConfigValue<uint32>(CONFIG_MAX_TALENT_SPECS, "TalentSpecs.Max", MAX_TALENT_SPECS, ConfigValueCache::Reloadable::Yes, [](uint32 const& value) { return value >= MAX_TALENT_SPECS_STOCK && value <= MAX_TALENT_SPECS; }, ">= MAX_TALENT_SPECS_STOCK && <= MAX_TALENT_SPECS");
+ 
+     SetConfigValue<uint32>(CONFIG_START_PLAYER_LEVEL, "StartPlayerLevel", 1, ConfigValueCache::Reloadable::Yes, [this](uint32 const& value) { return value > 0 && value <= GetConfigValue<uint32>(CONFIG_MAX_PLAYER_LEVEL); }, "> 0 && <= CONFIG_MAX_PLAYER_LEVEL");
+diff --git a/src/server/game/World/WorldConfig.h b/src/server/game/World/WorldConfig.h
+index 5690e5cdd..c3c40704e 100644
+--- a/src/server/game/World/WorldConfig.h
++++ b/src/server/game/World/WorldConfig.h
+@@ -205,4 +205,5 @@ enum ServerConfigs
+     CONFIG_MAX_PLAYER_LEVEL,
+     CONFIG_MIN_DUALSPEC_LEVEL,
++    CONFIG_MAX_TALENT_SPECS, // Custom: talent specializations a player can buy, 2 (stock) to MAX_TALENT_SPECS
+     CONFIG_START_PLAYER_LEVEL,
+     CONFIG_START_HEROIC_PLAYER_LEVEL,
+diff --git a/src/server/shared/SharedDefines.h b/src/server/shared/SharedDefines.h
+index c6229c220..071d78d01 100644
+--- a/src/server/shared/SharedDefines.h
++++ b/src/server/shared/SharedDefines.h
+@@ -695,5 +695,6 @@ enum SpellAttr7 : uint32
+ };
+ 
+-#define MAX_TALENT_SPECS        2
++#define MAX_TALENT_SPECS        8 // Custom: was 2 (dual spec); TalentSpecs.Max says how many can be bought, 8 fits the 8-bit specMask
++#define MAX_TALENT_SPECS_STOCK  2
+ #define MAX_GLYPH_SLOT_INDEX    6
+ 

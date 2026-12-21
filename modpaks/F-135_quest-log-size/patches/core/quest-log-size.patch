@@ -1,0 +1,411 @@
+diff --git a/src/server/apps/worldserver/worldserver.conf.dist b/src/server/apps/worldserver/worldserver.conf.dist
+index 396d80180..1484192ad 100644
+--- a/src/server/apps/worldserver/worldserver.conf.dist
++++ b/src/server/apps/worldserver/worldserver.conf.dist
+@@ -2961,6 +2961,17 @@ Quests.IgnoreAutoAccept = 0
+ 
+ Quests.IgnoreAutoComplete = 0
+ 
++#
++#    Quests.LogSize
++#        Description: Number of quests a character can have in the quest log. Above 25 needs a client
++#                     that shows the extra slots (wowdecomp-256-bit, or the client patch in WHE's F-135).
++#                     Characters already holding more quests keep them, but can't take new ones until
++#                     they are below the limit.
++#        Range:       25-255
++#        Default:     255
++
++Quests.LogSize = 255
++
+ #
+ #    Rate.RewardQuestMoney
+ #        Description: Allows to tweak the amount of money rewarded by quests (does not affect RewardBonusMoney).
+diff --git a/src/server/game/Achievements/AchievementMgr.cpp b/src/server/game/Achievements/AchievementMgr.cpp
+index 00c3a0b73..57678f3bf 100644
+--- a/src/server/game/Achievements/AchievementMgr.cpp
++++ b/src/server/game/Achievements/AchievementMgr.cpp
+@@ -1394,7 +1394,7 @@ void AchievementMgr::UpdateAchievementCriteria(AchievementCriteriaTypes type, ui
+                             continue;
+ 
+                         uint32 mask = 1 << (uint32(area->exploreFlag) % 32);
+-                        if (GetPlayer()->GetUInt32Value(PLAYER_EXPLORED_ZONES_1 + playerIndexOffset) & mask)
++                        if (GetPlayer()->GetUInt32Value(PlayerExploredZonesField(playerIndexOffset)) & mask) // Custom: PlayerExploredZonesField
+                         {
+                             matchFound = true;
+                             break;
+diff --git a/src/server/game/Entities/Object/Object.cpp b/src/server/game/Entities/Object/Object.cpp
+index cffada5d2..393856062 100644
+--- a/src/server/game/Entities/Object/Object.cpp
++++ b/src/server/game/Entities/Object/Object.cpp
+@@ -499,12 +499,14 @@ void Object::BuildValuesUpdate(uint8 updateType, ByteBuffer* data, Player* targe
+ 
+     ByteBuffer fieldBuffer;
+     UpdateMask updateMask;
+-    updateMask.SetCount(m_valuesCount);
++    // Custom: the appended fields (extended quest log, explored zones) are private, so other players get the stock-length mask
++    uint16 valuesCount = m_valuesCount == PLAYER_END && target != this ? uint16(PLAYER_QUEST_LOG_EXT_1_1) : m_valuesCount;
++    updateMask.SetCount(valuesCount);
+ 
+     uint32* flags = nullptr;
+     uint32 visibleFlag = GetUpdateFieldData(target, flags);
+ 
+-    for (uint16 index = 0; index < m_valuesCount; ++index)
++    for (uint16 index = 0; index < valuesCount; ++index)
+     {
+         if (_fieldNotifyFlags & flags[index] ||
+                 ((updateType == UPDATETYPE_VALUES ? _changesMask.GetBit(index) : m_uint32Values[index]) && (flags[index] & visibleFlag)))
+diff --git a/src/server/game/Entities/Object/Updates/UpdateFieldFlags.cpp b/src/server/game/Entities/Object/Updates/UpdateFieldFlags.cpp
+index 149ca6da4..bd11296f3 100644
+--- a/src/server/game/Entities/Object/Updates/UpdateFieldFlags.cpp
++++ b/src/server/game/Entities/Object/Updates/UpdateFieldFlags.cpp
+@@ -1487,8 +1487,19 @@ uint32 UnitUpdateFieldFlags[PLAYER_END] =
+     UF_FLAG_PRIVATE,                                        // PLAYER_FIELD_GLYPHS_1+5
+     UF_FLAG_PRIVATE,                                        // PLAYER_GLYPHS_ENABLED
+     UF_FLAG_PRIVATE,                                        // PLAYER_PET_SPELL_POWER
++    // PLAYER_QUEST_LOG_EXT_1_1 .. PLAYER_FIELD_EXT_PADDING: filled in below
+ };
+ 
++// Custom: the appended fields (extended quest log, PLAYER_QUEST_LOG_SIZE, extended explored zones) are all private
++static struct QuestLogExtFieldFlags
++{
++    QuestLogExtFieldFlags()
++    {
++        for (uint32 i = PLAYER_QUEST_LOG_EXT_1_1; i < PLAYER_END; ++i)
++            UnitUpdateFieldFlags[i] = UF_FLAG_PRIVATE;
++    }
++} s_questLogExtFieldFlags;
++
+ uint32 GameObjectUpdateFieldFlags[GAMEOBJECT_END] =
+ {
+     UF_FLAG_PUBLIC,                                         // OBJECT_FIELD_GUID
+diff --git a/src/server/game/Entities/Object/Updates/UpdateFields.h b/src/server/game/Entities/Object/Updates/UpdateFields.h
+index 7f57183af..c392c9d61 100644
+--- a/src/server/game/Entities/Object/Updates/UpdateFields.h
++++ b/src/server/game/Entities/Object/Updates/UpdateFields.h
+@@ -389,7 +389,14 @@ enum EUnitFields
+     PLAYER_FIELD_GLYPHS_1                     = UNIT_END + 0x0492, // Size: 6, Type: INT, Flags: PRIVATE
+     PLAYER_GLYPHS_ENABLED                     = UNIT_END + 0x0498, // Size: 1, Type: INT, Flags: PRIVATE
+     PLAYER_PET_SPELL_POWER                    = UNIT_END + 0x0499, // Size: 1, Type: INT, Flags: PRIVATE
+-    PLAYER_END                                = UNIT_END + 0x049A,
++    // Custom: quest log slots 25-254 (5 fields each, laid out like PLAYER_QUEST_LOG_1_1), appended so no stock field
++    // moves. Private; the client takes them from the matching wowdecomp-256-bit build.
++    PLAYER_QUEST_LOG_EXT_1_1                  = UNIT_END + 0x049A, // Size: 1150, Type: INT, Flags: PRIVATE
++    PLAYER_QUEST_LOG_SIZE                     = UNIT_END + 0x0918, // Size: 1, Type: INT, Flags: PRIVATE (Custom: Quests.LogSize, for the client's GetQuestLogCapacity())
++    // Custom: explored-zone words 128-511 (area bits 4096-16383), after PLAYER_EXPLORED_ZONES_1's stock 128 words
++    PLAYER_EXPLORED_ZONES_EXT_1               = UNIT_END + 0x0919, // Size: 384, Type: BYTES, Flags: PRIVATE
++    PLAYER_FIELD_EXT_PADDING                  = UNIT_END + 0x0A99, // Size: 1, Type: INT, Flags: PRIVATE (Custom: always 0, keeps the client's player data a multiple of 8 bytes)
++    PLAYER_END                                = UNIT_END + 0x0A9A, // Custom: was UNIT_END + 0x049A
+ };
+ 
+ enum EGameObjectFields
+diff --git a/src/server/game/Entities/Player/Player.cpp b/src/server/game/Entities/Player/Player.cpp
+index 004a5a481..06de3782a 100644
+--- a/src/server/game/Entities/Player/Player.cpp
++++ b/src/server/game/Entities/Player/Player.cpp
+@@ -5965,11 +5965,11 @@ void Player::CheckAreaExploreAndOutdoor()
+     }
+ 
+     uint32 val = (uint32)(1 << (areaEntry->exploreFlag % 32));
+-    uint32 currFields = GetUInt32Value(PLAYER_EXPLORED_ZONES_1 + offset);
++    uint32 currFields = GetUInt32Value(PlayerExploredZonesField(offset)); // Custom: PlayerExploredZonesField
+ 
+     if (!(currFields & val))
+     {
+-        SetUInt32Value(PLAYER_EXPLORED_ZONES_1 + offset, (uint32)(currFields | val));
++        SetUInt32Value(PlayerExploredZonesField(offset), (uint32)(currFields | val));
+ 
+         UpdateAchievementCriteria(ACHIEVEMENT_CRITERIA_TYPE_EXPLORE_AREA, areaId);
+ 
+@@ -15228,7 +15228,7 @@ void Player::_SaveCharacter(bool create, CharacterDatabaseTransaction trans)
+ 
+         ss.str("");
+         for (uint32 i = 0; i < PLAYER_EXPLORED_ZONES_SIZE; ++i)
+-            ss << GetUInt32Value(PLAYER_EXPLORED_ZONES_1 + i) << ' ';
++            ss << GetUInt32Value(PlayerExploredZonesField(i)) << ' '; // Custom: PlayerExploredZonesField
+         stmt->SetData(index++, ss.str());
+ 
+         ss.str("");
+@@ -15368,7 +15368,7 @@ void Player::_SaveCharacter(bool create, CharacterDatabaseTransaction trans)
+ 
+         ss.str("");
+         for (uint32 i = 0; i < PLAYER_EXPLORED_ZONES_SIZE; ++i)
+-            ss << GetUInt32Value(PLAYER_EXPLORED_ZONES_1 + i) << ' ';
++            ss << GetUInt32Value(PlayerExploredZonesField(i)) << ' '; // Custom: PlayerExploredZonesField
+         stmt->SetData(index++, ss.str());
+ 
+         ss.str("");
+diff --git a/src/server/game/Entities/Player/Player.h b/src/server/game/Entities/Player/Player.h
+index cc1f42b1f..c9518c411 100644
+--- a/src/server/game/Entities/Player/Player.h
++++ b/src/server/game/Entities/Player/Player.h
+@@ -70,7 +70,16 @@ typedef void(*bgZoneRef)(Battleground*, WorldPackets::WorldState::InitWorldState
+ 
+ #define PLAYER_MAX_SKILLS           127
+ #define PLAYER_MAX_DAILY_QUESTS     25
+-#define PLAYER_EXPLORED_ZONES_SIZE  128
++// Custom: 512 explored-zone words (16384 area bits) instead of 128: words 0-127 are PLAYER_EXPLORED_ZONES_1, words
++// 128-511 the appended PLAYER_EXPLORED_ZONES_EXT_1 (needs the wowdecomp-256-bit client). Index them with
++// PlayerExploredZonesField().
++#define PLAYER_EXPLORED_ZONES_STOCK_SIZE  128
++#define PLAYER_EXPLORED_ZONES_SIZE  512
++
++inline uint16 PlayerExploredZonesField(uint32 word)
++{
++    return word < PLAYER_EXPLORED_ZONES_STOCK_SIZE ? PLAYER_EXPLORED_ZONES_1 + word : PLAYER_EXPLORED_ZONES_EXT_1 + word - PLAYER_EXPLORED_ZONES_STOCK_SIZE;
++}
+ 
+ // corpse reclaim times
+ #define DEATH_EXPIRE_STEP (5*MINUTE)
+@@ -1509,37 +1518,43 @@ public:
+     void ResetSeasonalQuestStatus(uint16 event_id);
+ 
+     [[nodiscard]] uint16 FindQuestSlot(uint32 quest_id) const;
+-    [[nodiscard]] uint32 GetQuestSlotQuestId(uint16 slot) const { return GetUInt32Value(PLAYER_QUEST_LOG_1_1 + slot * MAX_QUEST_OFFSET + QUEST_ID_OFFSET); }
+-    [[nodiscard]] uint32 GetQuestSlotState(uint16 slot)   const { return GetUInt32Value(PLAYER_QUEST_LOG_1_1 + slot * MAX_QUEST_OFFSET + QUEST_STATE_OFFSET); }
+-    [[nodiscard]] uint16 GetQuestSlotCounter(uint16 slot, uint8 counter) const { return (uint16)(GetUInt64Value(PLAYER_QUEST_LOG_1_1 + slot * MAX_QUEST_OFFSET + QUEST_COUNTS_OFFSET) >> (counter * 16)); }
+-    [[nodiscard]] uint32 GetQuestSlotTime(uint16 slot)    const { return GetUInt32Value(PLAYER_QUEST_LOG_1_1 + slot * MAX_QUEST_OFFSET + QUEST_TIME_OFFSET); }
++    // Custom: a free slot below Quests.LogSize, or MAX_QUEST_LOG_SIZE if there is none
++    [[nodiscard]] uint16 FindFreeQuestSlot() const;
++    // Custom: Quests.LogSize, the number of usable quest log slots
++    [[nodiscard]] static uint16 GetQuestLogSize();
++    // Custom: first field of a quest log slot; slots from MAX_QUEST_LOG_SIZE_STOCK on are in the PLAYER_QUEST_LOG_EXT fields
++    [[nodiscard]] static uint16 GetQuestSlotField(uint16 slot) { return (slot < MAX_QUEST_LOG_SIZE_STOCK ? PLAYER_QUEST_LOG_1_1 + slot * MAX_QUEST_OFFSET : PLAYER_QUEST_LOG_EXT_1_1 + (slot - MAX_QUEST_LOG_SIZE_STOCK) * MAX_QUEST_OFFSET); }
++    [[nodiscard]] uint32 GetQuestSlotQuestId(uint16 slot) const { return GetUInt32Value(GetQuestSlotField(slot) + QUEST_ID_OFFSET); }
++    [[nodiscard]] uint32 GetQuestSlotState(uint16 slot)   const { return GetUInt32Value(GetQuestSlotField(slot) + QUEST_STATE_OFFSET); }
++    [[nodiscard]] uint16 GetQuestSlotCounter(uint16 slot, uint8 counter) const { return (uint16)(GetUInt64Value(GetQuestSlotField(slot) + QUEST_COUNTS_OFFSET) >> (counter * 16)); }
++    [[nodiscard]] uint32 GetQuestSlotTime(uint16 slot)    const { return GetUInt32Value(GetQuestSlotField(slot) + QUEST_TIME_OFFSET); }
+     void SetQuestSlot(uint16 slot, uint32 quest_id, uint32 timer = 0)
+     {
+-        SetUInt32Value(PLAYER_QUEST_LOG_1_1 + slot * MAX_QUEST_OFFSET + QUEST_ID_OFFSET, quest_id);
+-        SetUInt32Value(PLAYER_QUEST_LOG_1_1 + slot * MAX_QUEST_OFFSET + QUEST_STATE_OFFSET, 0);
+-        SetUInt32Value(PLAYER_QUEST_LOG_1_1 + slot * MAX_QUEST_OFFSET + QUEST_COUNTS_OFFSET, 0);
+-        SetUInt32Value(PLAYER_QUEST_LOG_1_1 + slot * MAX_QUEST_OFFSET + QUEST_COUNTS_OFFSET + 1, 0);
+-        SetUInt32Value(PLAYER_QUEST_LOG_1_1 + slot * MAX_QUEST_OFFSET + QUEST_TIME_OFFSET, timer);
++        SetUInt32Value(GetQuestSlotField(slot) + QUEST_ID_OFFSET, quest_id);
++        SetUInt32Value(GetQuestSlotField(slot) + QUEST_STATE_OFFSET, 0);
++        SetUInt32Value(GetQuestSlotField(slot) + QUEST_COUNTS_OFFSET, 0);
++        SetUInt32Value(GetQuestSlotField(slot) + QUEST_COUNTS_OFFSET + 1, 0);
++        SetUInt32Value(GetQuestSlotField(slot) + QUEST_TIME_OFFSET, timer);
+     }
+     void SetQuestSlotCounter(uint16 slot, uint8 counter, uint16 count)
+     {
+-        uint64 val = GetUInt64Value(PLAYER_QUEST_LOG_1_1 + slot * MAX_QUEST_OFFSET + QUEST_COUNTS_OFFSET);
++        uint64 val = GetUInt64Value(GetQuestSlotField(slot) + QUEST_COUNTS_OFFSET);
+         val &= ~((uint64)0xFFFF << (counter * 16));
+         val |= ((uint64)count << (counter * 16));
+-        SetUInt64Value(PLAYER_QUEST_LOG_1_1 + slot * MAX_QUEST_OFFSET + QUEST_COUNTS_OFFSET, val);
++        SetUInt64Value(GetQuestSlotField(slot) + QUEST_COUNTS_OFFSET, val);
+     }
+-    void SetQuestSlotState(uint16 slot, uint32 state) { SetFlag(PLAYER_QUEST_LOG_1_1 + slot * MAX_QUEST_OFFSET + QUEST_STATE_OFFSET, state); }
+-    void RemoveQuestSlotState(uint16 slot, uint32 state) { RemoveFlag(PLAYER_QUEST_LOG_1_1 + slot * MAX_QUEST_OFFSET + QUEST_STATE_OFFSET, state); }
+-    void SetQuestSlotTimer(uint16 slot, uint32 timer) { SetUInt32Value(PLAYER_QUEST_LOG_1_1 + slot * MAX_QUEST_OFFSET + QUEST_TIME_OFFSET, timer); }
++    void SetQuestSlotState(uint16 slot, uint32 state) { SetFlag(GetQuestSlotField(slot) + QUEST_STATE_OFFSET, state); }
++    void RemoveQuestSlotState(uint16 slot, uint32 state) { RemoveFlag(GetQuestSlotField(slot) + QUEST_STATE_OFFSET, state); }
++    void SetQuestSlotTimer(uint16 slot, uint32 timer) { SetUInt32Value(GetQuestSlotField(slot) + QUEST_TIME_OFFSET, timer); }
+     void SwapQuestSlot(uint16 slot1, uint16 slot2)
+     {
+         for (int i = 0; i < MAX_QUEST_OFFSET; ++i)
+         {
+-            uint32 temp1 = GetUInt32Value(PLAYER_QUEST_LOG_1_1 + MAX_QUEST_OFFSET * slot1 + i);
+-            uint32 temp2 = GetUInt32Value(PLAYER_QUEST_LOG_1_1 + MAX_QUEST_OFFSET * slot2 + i);
++            uint32 temp1 = GetUInt32Value(GetQuestSlotField(slot1) + i);
++            uint32 temp2 = GetUInt32Value(GetQuestSlotField(slot2) + i);
+ 
+-            SetUInt32Value(PLAYER_QUEST_LOG_1_1 + MAX_QUEST_OFFSET * slot1 + i, temp2);
+-            SetUInt32Value(PLAYER_QUEST_LOG_1_1 + MAX_QUEST_OFFSET * slot2 + i, temp1);
++            SetUInt32Value(GetQuestSlotField(slot1) + i, temp2);
++            SetUInt32Value(GetQuestSlotField(slot2) + i, temp1);
+         }
+     }
+     uint16 GetReqKillOrCastCurrentCount(uint32 quest_id, int32 entry);
+diff --git a/src/server/game/Entities/Player/PlayerQuest.cpp b/src/server/game/Entities/Player/PlayerQuest.cpp
+index b3228c1ef..fa1ba747b 100644
+--- a/src/server/game/Entities/Player/PlayerQuest.cpp
++++ b/src/server/game/Entities/Player/PlayerQuest.cpp
+@@ -519,7 +519,7 @@ bool Player::CanRewardQuest(Quest const* quest, uint32 reward, bool msg)
+ 
+ void Player::AddQuest(Quest const* quest, Object* questGiver)
+ {
+-    uint16 log_slot = FindQuestSlot(0);
++    uint16 log_slot = FindFreeQuestSlot(); // Custom: was FindQuestSlot(0), which ignores Quests.LogSize
+ 
+     if (log_slot >= MAX_QUEST_LOG_SIZE) // Player does not have any free slot in the quest log
+         return;
+@@ -1025,7 +1025,7 @@ bool Player::SatisfyQuestLevel(Quest const* qInfo, bool msg) const
+ bool Player::SatisfyQuestLog(bool msg)
+ {
+     // exist free slot
+-    if (FindQuestSlot(0) < MAX_QUEST_LOG_SIZE)
++    if (FindFreeQuestSlot() < MAX_QUEST_LOG_SIZE) // Custom: was FindQuestSlot(0), which ignores Quests.LogSize
+         return true;
+ 
+     if (msg)
+@@ -1862,6 +1862,23 @@ uint16 Player::FindQuestSlot(uint32 quest_id) const
+     return MAX_QUEST_LOG_SIZE;
+ }
+ 
++// Custom: Quests.LogSize
++uint16 Player::GetQuestLogSize()
++{
++    return uint16(sWorld->getIntConfig(CONFIG_QUEST_LOG_SIZE));
++}
++
++// Custom: only slots below Quests.LogSize are handed out; quests already in higher slots stay where they are
++uint16 Player::FindFreeQuestSlot() const
++{
++    uint16 size = GetQuestLogSize();
++    for (uint16 i = 0; i < size; ++i)
++        if (!GetQuestSlotQuestId(i))
++            return i;
++
++    return MAX_QUEST_LOG_SIZE;
++}
++
+ void Player::AreaExploredOrEventHappens(uint32 questId)
+ {
+     if (questId)
+diff --git a/src/server/game/Entities/Player/PlayerStorage.cpp b/src/server/game/Entities/Player/PlayerStorage.cpp
+index fb173c903..441233489 100644
+--- a/src/server/game/Entities/Player/PlayerStorage.cpp
++++ b/src/server/game/Entities/Player/PlayerStorage.cpp
+@@ -5098,11 +5098,22 @@ bool Player::LoadFromDB(ObjectGuid playerGuid, CharacterDatabaseQueryHolder cons
+     SetUInt32Value(UNIT_FIELD_LEVEL, fields[6].Get<uint8>());
+     SetUInt32Value(PLAYER_XP, fields[7].Get<uint32>());
+ 
+-    if (!_LoadIntoDataField(fields[66].Get<std::string>(), PLAYER_EXPLORED_ZONES_1, PLAYER_EXPLORED_ZONES_SIZE))
++    // Custom: exploredZones holds PLAYER_EXPLORED_ZONES_SIZE words; a character saved before the extension has the stock
++    // 128, and its other words stay 0 (_LoadIntoDataField would reject the shorter list)
++    std::vector<std::string_view> exploredZones = Acore::Tokenize(fields[66].Get<std::string_view>(), ' ', false);
++    if (exploredZones.size() != PLAYER_EXPLORED_ZONES_STOCK_SIZE && exploredZones.size() != PLAYER_EXPLORED_ZONES_SIZE)
+     {
+         LOG_WARN("entities.player.loading", "Player::LoadFromDB: Player ({}) has invalid exploredzones data ({}). Forcing partial load.", guid, fields[66].Get<std::string_view>());
+     }
+ 
++    for (uint32 i = 0; i < exploredZones.size() && i < PLAYER_EXPLORED_ZONES_SIZE; ++i)
++    {
++        if (Optional<uint32> val = Acore::StringTo<uint32>(exploredZones[i]))
++        {
++            SetUInt32Value(PlayerExploredZonesField(i), *val);
++        }
++    }
++
+     if (!_LoadIntoDataField(fields[69].Get<std::string>(), PLAYER__FIELD_KNOWN_TITLES, KNOWN_TITLES_SIZE * 2))
+     {
+         LOG_WARN("entities.player.loading", "Player::LoadFromDB: Player ({}) has invalid knowntitles mask ({}). Forcing partial load.", guid, fields[69].Get<std::string_view>());
+diff --git a/src/server/game/Entities/Player/PlayerUpdates.cpp b/src/server/game/Entities/Player/PlayerUpdates.cpp
+index a0529ad54..d3702b386 100644
+--- a/src/server/game/Entities/Player/PlayerUpdates.cpp
++++ b/src/server/game/Entities/Player/PlayerUpdates.cpp
+@@ -57,6 +57,9 @@ void Player::Update(uint32 p_time)
+ 
+     sScriptMgr->OnPlayerBeforeUpdate(this, p_time);
+ 
++    // Custom: tell the client the quest log size (only sent when it changes, e.g. after .reload config)
++    SetUInt32Value(PLAYER_QUEST_LOG_SIZE, GetQuestLogSize());
++
+     // undelivered mail
+     if (m_nextMailDelivereTime && m_nextMailDelivereTime <= GameTime::GetGameTime().count())
+     {
+diff --git a/src/server/game/Handlers/CharacterHandler.cpp b/src/server/game/Handlers/CharacterHandler.cpp
+index 8a43e20de..45ca7d753 100644
+--- a/src/server/game/Handlers/CharacterHandler.cpp
++++ b/src/server/game/Handlers/CharacterHandler.cpp
+@@ -1097,9 +1097,9 @@ void WorldSession::HandlePlayerLoginFromDB(LoginQueryHolder const& holder)
+         // start with every map explored
+         if (sWorld->getBoolConfig(CONFIG_START_ALL_EXPLORED))
+         {
+-            for (uint8 i = 0; i < PLAYER_EXPLORED_ZONES_SIZE; i++)
++            for (uint32 i = 0; i < PLAYER_EXPLORED_ZONES_SIZE; i++) // Custom: uint32 (512 words), PlayerExploredZonesField
+             {
+-                pCurrChar->SetFlag(PLAYER_EXPLORED_ZONES_1 + i, 0xFFFFFFFF);
++                pCurrChar->SetFlag(PlayerExploredZonesField(i), 0xFFFFFFFF);
+             }
+         }
+ 
+diff --git a/src/server/game/Quests/QuestDef.h b/src/server/game/Quests/QuestDef.h
+index 17b286ed1..3a1a9c18a 100644
+--- a/src/server/game/Quests/QuestDef.h
++++ b/src/server/game/Quests/QuestDef.h
+@@ -31,7 +31,10 @@ class Player;
+ 
+ class ObjectMgr;
+ 
+-#define MAX_QUEST_LOG_SIZE 25
++// Custom: 255 quest log slots (stock 25). Slots 0-24 use PLAYER_QUEST_LOG_1_1..25_5, slots 25-254 the
++// PLAYER_QUEST_LOG_EXT fields after them; needs the matching wowdecomp-256-bit client.
++#define MAX_QUEST_LOG_SIZE 255
++#define MAX_QUEST_LOG_SIZE_STOCK 25
+ 
+ #define QUEST_OBJECTIVES_COUNT 4
+ #define QUEST_ITEM_OBJECTIVES_COUNT 6
+diff --git a/src/server/game/World/WorldConfig.cpp b/src/server/game/World/WorldConfig.cpp
+index a39e23b37..bf6682929 100644
+--- a/src/server/game/World/WorldConfig.cpp
++++ b/src/server/game/World/WorldConfig.cpp
+@@ -381,6 +381,8 @@ void WorldConfig::BuildConfigCache()
+     SetConfigValue<uint32>(CONFIG_QUEST_LOW_LEVEL_HIDE_DIFF, "Quests.LowLevelHideDiff", 4, ConfigValueCache::Reloadable::Yes, [](uint32 const& value) { return value <= MAX_LEVEL; }, "<= MAX_LEVEL");
+     SetConfigValue<uint32>(CONFIG_QUEST_HIGH_LEVEL_HIDE_DIFF, "Quests.HighLevelHideDiff", 7, ConfigValueCache::Reloadable::Yes, [](uint32 const& value) { return value <= MAX_LEVEL; }, "<= MAX_LEVEL");
+     SetConfigValue<bool>(CONFIG_QUEST_IGNORE_RAID, "Quests.IgnoreRaid", false);
++    // Custom: quest log size, 25 (stock) to MAX_QUEST_LOG_SIZE
++    SetConfigValue<uint32>(CONFIG_QUEST_LOG_SIZE, "Quests.LogSize", 255, ConfigValueCache::Reloadable::Yes, [](uint32 const& value) { return value >= MAX_QUEST_LOG_SIZE_STOCK && value <= MAX_QUEST_LOG_SIZE; }, ">= MAX_QUEST_LOG_SIZE_STOCK && <= MAX_QUEST_LOG_SIZE");
+     SetConfigValue<bool>(CONFIG_QUEST_IGNORE_AUTO_ACCEPT, "Quests.IgnoreAutoAccept", false);
+     SetConfigValue<bool>(CONFIG_QUEST_IGNORE_AUTO_COMPLETE, "Quests.IgnoreAutoComplete", false);
+ 
+diff --git a/src/server/game/World/WorldConfig.h b/src/server/game/World/WorldConfig.h
+index 4b6bf0075..540ae77bc 100644
+--- a/src/server/game/World/WorldConfig.h
++++ b/src/server/game/World/WorldConfig.h
+@@ -244,6 +244,7 @@ enum ServerConfigs
+     CONFIG_WORLD_BOSS_LEVEL_DIFF,
+     CONFIG_QUEST_LOW_LEVEL_HIDE_DIFF,
+     CONFIG_QUEST_HIGH_LEVEL_HIDE_DIFF,
++    CONFIG_QUEST_LOG_SIZE, // Custom: usable quest log slots, up to MAX_QUEST_LOG_SIZE
+     CONFIG_CHAT_STRICT_LINK_CHECKING_SEVERITY,
+     CONFIG_CHAT_STRICT_LINK_CHECKING_KICK,
+     CONFIG_CHAT_CHANNEL_LEVEL_REQ,
+diff --git a/src/server/scripts/Commands/cs_cheat.cpp b/src/server/scripts/Commands/cs_cheat.cpp
+index 880dc772c..c62cec796 100644
+--- a/src/server/scripts/Commands/cs_cheat.cpp
++++ b/src/server/scripts/Commands/cs_cheat.cpp
+@@ -223,12 +223,12 @@ public:
+                 ChatHandler(chr->GetSession()).PSendSysMessage(LANG_YOURS_EXPLORE_SET_NOTHING, handler->GetNameLink());
+         }
+ 
+-        for (uint8 i = 0; i < PLAYER_EXPLORED_ZONES_SIZE; ++i)
++        for (uint32 i = 0; i < PLAYER_EXPLORED_ZONES_SIZE; ++i) // Custom: uint32 (512 words), PlayerExploredZonesField
+         {
+             if (reveal)
+-                handler->GetSession()->GetPlayer()->SetFlag(PLAYER_EXPLORED_ZONES_1+i, 0xFFFFFFFF);
++                handler->GetSession()->GetPlayer()->SetFlag(PlayerExploredZonesField(i), 0xFFFFFFFF);
+             else
+-                handler->GetSession()->GetPlayer()->SetFlag(PLAYER_EXPLORED_ZONES_1+i, 0);
++                handler->GetSession()->GetPlayer()->SetFlag(PlayerExploredZonesField(i), 0);
+         }
+ 
+         return true;
+diff --git a/src/server/scripts/Commands/cs_misc.cpp b/src/server/scripts/Commands/cs_misc.cpp
+index 647a38069..c9f782f71 100644
+--- a/src/server/scripts/Commands/cs_misc.cpp
++++ b/src/server/scripts/Commands/cs_misc.cpp
+@@ -1683,8 +1683,8 @@ public:
+         }
+ 
+         uint32 val = uint32((1 << (area->exploreFlag % 32)));
+-        uint32 currFields = playerTarget->GetUInt32Value(PLAYER_EXPLORED_ZONES_1 + offset);
+-        playerTarget->SetUInt32Value(PLAYER_EXPLORED_ZONES_1 + offset, uint32((currFields | val)));
++        uint32 currFields = playerTarget->GetUInt32Value(PlayerExploredZonesField(offset)); // Custom: PlayerExploredZonesField
++        playerTarget->SetUInt32Value(PlayerExploredZonesField(offset), uint32((currFields | val)));
+ 
+         handler->SendSysMessage(LANG_EXPLORE_AREA);
+         return true;
+@@ -1714,8 +1714,8 @@ public:
+         }
+ 
+         uint32 val = uint32((1 << (area->exploreFlag % 32)));
+-        uint32 currFields = playerTarget->GetUInt32Value(PLAYER_EXPLORED_ZONES_1 + offset);
+-        playerTarget->SetUInt32Value(PLAYER_EXPLORED_ZONES_1 + offset, uint32((currFields ^ val)));
++        uint32 currFields = playerTarget->GetUInt32Value(PlayerExploredZonesField(offset)); // Custom: PlayerExploredZonesField
++        playerTarget->SetUInt32Value(PlayerExploredZonesField(offset), uint32((currFields ^ val)));
+ 
+         handler->SendSysMessage(LANG_UNEXPLORE_AREA);
+         return true;

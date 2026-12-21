@@ -1,6 +1,6 @@
--- I-396 Stock gathering nodes players reported with .node on War (256-bit realm, characters table node_report); the
--- spawns are the same here. Each is moved to where the reporter stood next to it, or dropped when its pool has other
--- spawns. Not Open Azeroth's doing; kept here because F-010 holds the other node fixes.
+-- I-396 Stock gathering nodes players reported with .node on War (characters table node_report). Each is moved to
+-- where the reporter stood next to it, or dropped when its pool has other spawns. Not Open Azeroth's doing; kept
+-- here because F-010 holds the other node fixes.
 
 -- Report 1: Glowcap (guid 22442, entry 182053) in Zangarmarsh at 216.4 7674.4 23.0, inside a big mushroom
 -- .go xyz 211.6 7666.8 22.6 530

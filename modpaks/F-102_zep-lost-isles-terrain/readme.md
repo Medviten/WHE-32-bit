@@ -7,8 +7,7 @@
 
 ### Requirements
 - F-013_zep-goblin-start, whose `phase_definitions` say which phases swap terrain (`terrainswapmap`: 661 the town, 659 the burning island), with `GoblinStartZone.Enable = 1`
-- `patches/core/lost-isles-terrain.patch` and a recompile. It applies after F-013's patch. It loads the swap terrain on the server (heights, water and lava, and a swap navmesh if there is one) and has PhaseMgr tell the client which terrain to draw
-- A client that draws the swaps: this project's client, or `patches/client/terrain-swap.patch` for [Saty's wowdecomp](https://github.com/moostigre/wowdecomp). Other clients keep the island as it is
+- F-152_terrain-phasing: its core patch (after F-013's) loads the swap terrain on the server (heights, water and lava, and a swap navmesh if there is one) and has PhaseMgr tell the client which terrain to draw, and its client patch or this project's client draws it. Other clients keep the island as it is. (The patches were this modpak's own until F-152 took them over.)
 - The client assets and the server's swap maps below
 
 ### Client assets
@@ -30,7 +29,7 @@ python tools/models/swap_server_maps.py 661 <WHE-common>/patch-A.MPQ/World/Maps/
 For creatures to path over the swapped terrain, add `--stage-navmesh <dir>`, run `mmaps_generator 659` (and 661) in that directory and copy its `mmaps/` into the server's. Without it they use Kalimdor's navmesh.
 
 ### How it works
-PhaseMgr works out the player's phase mask from `phase_definitions` as before. The definition that sets it also names a swap map (or none), which the server now sends after the phase in `SMSG_SET_PHASE_SHIFT`, with the map whose tiles it replaces. The client then reads every tile the swap map's WDT has from the swap map's folder, and reloads the ones already loaded. On the server, a swap map's `.map` files overlay Kalimdor's grids for everything in a phase that swaps (Zeppelin-Craft's patch 0055).
+PhaseMgr works out the player's phase mask from `phase_definitions` as before. The definition that sets it also names a swap map (or none), which the server now sends after the phase in `SMSG_SET_PHASE_SHIFT`, with the map whose tiles it replaces (F-152; ahead of any map-wide swap such as F-153's, so the island's phase tiles win). The client then reads every tile the swap map's WDT has from the swap map's folder, and reloads the ones already loaded. On the server, a swap map's `.map` files overlay Kalimdor's grids for everything in a phase that swaps (Zeppelin-Craft's patch 0055).
 
 ### Known Issues
 - Not tried in game yet

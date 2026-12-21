@@ -1,0 +1,1608 @@
+diff --git a/src/server/apps/worldserver/worldserver.conf.dist b/src/server/apps/worldserver/worldserver.conf.dist
+index f118bbd9f..38215c3dd 100644
+--- a/src/server/apps/worldserver/worldserver.conf.dist
++++ b/src/server/apps/worldserver/worldserver.conf.dist
+@@ -1426,5 +1426,19 @@
++#
++#    ExilesReachStartZone.Enable
++#        Description: Exile's Reach ship start (WHE modpak F-137). F-137 itself moves the start of the
++#                     races it takes (player_race_template.exiles_reach, most custom races) to the
++#                     island's beach; with this on, those new characters (except Death Knights and
++#                     those the Wandering Isle start takes) start aboard their faction's ship sailing
++#                     to the island instead, as retail's new player experience. Needs F-137 (the
++#                     ships are its continent transports 13701 and 13702) and
++#                     EnableContinentTransport; without the ship a character starts on the beach.
++#        Default:     0 - (Disabled, the beach)
++#                     1 - (Enabled, the ship)
++
++ExilesReachStartZone.Enable = 0
++
+ #
+ ###################################################################################################
+ 
+ ###################################################################################################
+ # WEATHER
+diff --git a/src/server/game/World/WorldConfig.cpp b/src/server/game/World/WorldConfig.cpp
+index 82d7e5b09..d4842b8a6 100644
+--- a/src/server/game/World/WorldConfig.cpp
++++ b/src/server/game/World/WorldConfig.cpp
+@@ -302,2 +302,3 @@
++    SetConfigValue<bool>(CONFIG_EXILES_REACH_START_ZONE, "ExilesReachStartZone.Enable", false); // Custom: F-137
+ 
+     SetConfigValue<uint32>(CONFIG_MAIL_DELIVERY_DELAY, "MailDeliveryDelay", HOUR);
+diff --git a/src/server/game/World/WorldConfig.h b/src/server/game/World/WorldConfig.h
+index 8d8e93034..512a9891b 100644
+--- a/src/server/game/World/WorldConfig.h
++++ b/src/server/game/World/WorldConfig.h
+@@ -142,2 +142,3 @@
++    CONFIG_EXILES_REACH_START_ZONE, // Custom: F-137 Exile's Reach start: new characters board their faction's ship
+     CONFIG_STRICT_NAMES_RESERVED,
+     CONFIG_STRICT_NAMES_PROFANITY,
+diff --git a/src/server/scripts/Custom/custom_script_loader.cpp b/src/server/scripts/Custom/custom_script_loader.cpp
+index 9cf4c4014..643ddb966 100644
+--- a/src/server/scripts/Custom/custom_script_loader.cpp
++++ b/src/server/scripts/Custom/custom_script_loader.cpp
+@@ -20,3 +20,5 @@
++void AddSC_exiles_reach_start(); // Custom: F-137 Exile's Reach start
++void AddSC_exiles_reach(); // Custom: F-137 Exile's Reach scripts
+ 
+ // The name of this function should match:
+ // void Add${NameOfDirectory}Scripts()
+@@ -26,1 +26,3 @@
++    AddSC_exiles_reach_start();
++    AddSC_exiles_reach();
+ }
+diff --git a/src/server/scripts/Custom/exiles_reach.cpp b/src/server/scripts/Custom/exiles_reach.cpp
+new file mode 100644
+index 000000000..e6c5f1057
+--- /dev/null
++++ b/src/server/scripts/Custom/exiles_reach.cpp
+@@ -0,0 +1,1422 @@
++/*
++ * Custom: F-137 Exile's Reach scripts, ported from TrinityCore's zone_exiles_reach.cpp (retail's new player island,
++ * map 2175, its ships 2261 / 2369).
++ *
++ * Retail plays most of the island's story as "conversations" (a talking head per line) and runs its scripted steps on
++ * personal copies of the NPCs, spells and phases 3.3.5a lacks. Here a conversation line is the NPC saying the line's
++ * broadcast text (F-137 writes retail's broadcast texts at their ids: SayLine), the NPCs act in the shared world, and
++ * personal summons (the followers) are visible to their summoner only. What retail does by spell (bandaging, summoning
++ * a follower) happens on talking to the NPC or on accepting the quest. Lines are named by broadcast text id; each
++ * pair is (Alliance, Horde), as retail's conversations carry both factions' lines.
++ *
++ * The creatures with a ScriptName here are F-137's SCRIPTED (tools/races/retail_world_port.py); the quest events
++ * (ExilesReachQuestScript) need none.
++ */
++
++#include "CreatureScript.h"
++#include "DBCStores.h"
++#include "GameTime.h"
++#include "ObjectAccessor.h"
++#include "Player.h"
++#include "PlayerScript.h"
++#include "ScriptedCreature.h"
++#include "ScriptedGossip.h"
++#include "SpellInfo.h"
++#include "SpellScript.h"
++#include "SpellScriptLoader.h"
++#include "TemporarySummon.h"
++#include <span>
++
++enum ExilesReachData
++{
++    // quests (Alliance, Horde)
++    QUEST_WARMING_UP_A                  = 56775,
++    QUEST_WARMING_UP_H                  = 59926,
++    QUEST_STAND_YOUR_GROUND_A           = 58209,
++    QUEST_STAND_YOUR_GROUND_H           = 59927,
++    QUEST_BRACE_FOR_IMPACT_A            = 58208,
++    QUEST_BRACE_FOR_IMPACT_H            = 59928,
++    QUEST_MURLOC_MANIA_A                = 55122,
++    QUEST_MURLOC_MANIA_H                = 59929,
++    QUEST_FINDING_THE_LOST_EXPEDITION_A = 54952,
++    QUEST_FINDING_THE_LOST_EXPEDITION_H = 59931,
++    CREDIT_LOST_EXPEDITION_H            = 166854,   // "Travel north to find any expedition survivors"
++    AREA_ABANDONED_CAMP                 = 10452,
++    QUEST_COOKING_MEAT_A                = 55174,
++    QUEST_COOKING_MEAT_H                = 59932,
++    QUEST_ENHANCED_COMBAT_TACTICS_A     = 59254,
++    QUEST_ENHANCED_COMBAT_TACTICS_H     = 59933,
++    QUEST_NORTHBOUND_A                  = 55173,
++    QUEST_NORTHBOUND_H                  = 59935,
++    QUEST_TAMING_THE_WILDS_A            = 59342,
++    QUEST_TAMING_THE_WILDS_H            = 59937,
++    QUEST_DOWN_WITH_THE_QUILBOAR_A      = 55186,
++    QUEST_QUILBOAR_NECROMANCY_A         = 55184,
++    QUEST_DOWN_WITH_THE_QUILBOAR_H      = 59938,
++    QUEST_QUILBOAR_NECROMANCY_H         = 59939,
++    QUEST_SCOUT_O_MATIC_A               = 55193,
++    QUEST_CHOPPY_BOOSTER_H              = 59940,
++    QUEST_RESIZING_A                    = 56034,
++    QUEST_RESIZING_H                    = 59941,
++    QUEST_BOAR_RIDE_A                   = 55879,
++    QUEST_RE_DEATHER_H                  = 59942,
++    QUEST_WESTWARD_BOUND_A              = 55965,
++    QUEST_WESTWARD_BOUND_H              = 59948,
++
++    // the ships
++    NPC_GARRICK_SHIP                    = 156280,
++    NPC_GRIMAXE_SHIP_LOWER              = 166573,
++    NPC_GRIMAXE_SHIP_LOWER2             = 166824,
++    NPC_GRIMAXE_SHIP_UPPER              = 166827,
++    NPC_COLE_SHIP                       = 160664,
++    NPC_THROG_SHIP                      = 166583,
++    CREDIT_SPAR                         = 155607,
++
++    // the beach and the camp
++    NPC_GARRICK_BEACH                   = 156626,
++    NPC_GRIMAXE_BEACH                   = 166782,
++    NPC_GARRICK_FOLLOWER                = 165359,
++    NPC_GRIMAXE_FOLLOWER                = 166805,
++    NPC_ALARIA_CAMP                     = 156607,
++    NPC_GARRICK_CAMP                    = 156651,
++    NPC_WONSA_CAMP                      = 166854,
++    NPC_GRIMAXE_CAMP                    = 166906,
++    NPC_TRAINER_A                       = 164577,   // also the quest's credit, for both factions
++    NPC_TRAINER_H                       = 166916,
++    NPC_GARRICK_NORTHBOUND              = 165360,
++    NPC_GRIMAXE_NORTHBOUND              = 175034,
++
++    // the Quilboar Briarpatch
++    NPC_HUXWORTH_BRIARPATCH             = 154327,
++    NPC_GARRICK_BRIARPATCH              = 156662,
++    NPC_DAWNTRACKER_BRIARPATCH          = 166996,
++    NPC_GRIMAXE_BRIARPATCH              = 166997,
++
++    // the plains
++    NPC_LINDIE_PLAINS                   = 149899,
++    NPC_CORK_PLAINS                     = 167019,
++    NPC_GARRICK_PLAINS                  = 156280,   // the ship's entry, standing at the plains camp too
++    NPC_GRIMAXE_PLAINS                  = 167021,
++    NPC_SCOUT_O_MATIC                   = 156518,
++    NPC_CHOPPY_BOOSTER                  = 167027,
++    NPC_HENRY_PRISONER                  = 156799,
++    NPC_SHUJA_PRISONER                  = 167126,
++    NPC_BJORN_WESTWARD                  = 156891,   // Westward Bound's enders, at Hrun's pit
++    NPC_ALARIA_WESTWARD                 = 156803,
++    NPC_LANA_WESTWARD                   = 167225,
++    NPC_WONSA_WESTWARD                  = 167226,
++
++    // conversation lines and texts (broadcast text ids)
++    LINE_WARMING_UP_ACCEPT_A            = 291036,
++    LINE_WARMING_UP_ACCEPT_H            = 290957,
++    LINE_WARMING_UP_DONE_A              = 291038,
++    LINE_WARMING_UP_DONE_H              = 290960,
++    LINE_SPAR_PREFIGHT_A                = 177651,
++    LINE_SPAR_PREFIGHT_H                = 195852,
++    LINE_SPAR_AGGRO_A                   = 184223,
++    LINE_SPAR_AGGRO_H                   = 195853,
++    LINE_SPAR_FACE_A                    = 177657,
++    LINE_SPAR_FACE_H                    = 195854,
++    LINE_SPAR_YIELD_A                   = 177677,
++    LINE_SPAR_YIELD_H                   = 195857,
++    LINE_BELOW_DECKS_A                  = 177674,
++    LINE_BELOW_DECKS_H                  = 195893,
++    LINE_STORM_A                        = 177675,
++    LINE_STORM_H                        = 195892,
++    LINE_BEACH_ARRIVAL_A                = 178506,
++    LINE_BEACH_ARRIVAL_H                = 195918,
++    LINE_MURLOC_MANIA_A                 = 291041,
++    LINE_MURLOC_MANIA_H                 = 290964,
++    LINE_EXPEDITION_A                   = 178509,
++    LINE_EXPEDITION_H                   = 195958,
++    LINE_CAMP_HUNGRY_A                  = 178598,
++    LINE_CAMP_HUNGRY_H                  = 195968,
++    LINE_CAMP_LEADER_A                  = 191634,
++    LINE_CAMP_LEADER_H                  = 195969,
++    LINE_COOKING_DONE_A                 = 184798,
++    LINE_COOKING_DONE_H                 = 196667,
++    LINE_COOKING_LEADER_A               = 192440,
++    LINE_COOKING_LEADER_H               = 196668,
++    LINE_TRAINING_WALK_A                = 191072,
++    LINE_TRAINING_WALK_H                = 195981,
++    LINE_TRAINING_READY_A               = 189218,
++    LINE_TRAINING_READY_H               = 195985,
++    LINE_TRAINING_RANGED_A              = 189404,
++    LINE_TRAINING_RANGED_H              = 196061,
++    LINE_TRAINING_CHARGE_A              = 189312,
++    LINE_TRAINING_CHARGE_H              = 195989,
++    LINE_TRAINING_CHARGE1_A             = 189308,
++    LINE_TRAINING_CHARGE1_H             = 195993,
++    LINE_TRAINING_CHARGE2_A             = 189315,
++    LINE_TRAINING_CHARGE2_H             = 195997,
++    LINE_TRAINING_DONE_A                = 189266,
++    LINE_TRAINING_DONE_H                = 195999,
++    LINE_NORTHBOUND_A                   = 178618,
++    LINE_NORTHBOUND_H                   = 196235,
++    LINE_TAMING_TEACH_A                 = 190162,
++    LINE_TAMING_TEACH_H                 = 196682,
++    LINE_TAMING_FIND_A                  = 190163,
++    LINE_TAMING_FIND_H                  = 196683,
++    LINE_BRIARPATCH_1_A                 = 178649,   // the leader
++    LINE_BRIARPATCH_2_A                 = 178650,   // the scout
++    LINE_BRIARPATCH_3_A                 = 191076,   // the leader
++    LINE_BRIARPATCH_1_H                 = 196261,
++    LINE_BRIARPATCH_2_H                 = 196262,
++    LINE_BRIARPATCH_3_H                 = 196263,
++    LINE_COPTER_1_A                     = 178680,   // the engineer re-sizes the copter
++    LINE_COPTER_2_A                     = 178681,
++    LINE_COPTER_3_A                     = 178682,
++    LINE_COPTER_1_H                     = 196285,
++    LINE_COPTER_2_H                     = 196286,
++    LINE_COPTER_3_H                     = 196287,
++    LINE_RESIZING_A                     = 178721,
++    LINE_RESIZING_H                     = 196328,
++    LINE_BOAR_RIDE_A                    = 178752,
++    LINE_RE_DEATHER_H                   = 196342,
++};
++
++// The scouting flight's lines over the radio: (speaker, line) at 4 second steps; the engineer and the leader
++static std::pair<uint32, uint32> const ScoutLinesA[] = { { NPC_LINDIE_PLAINS, 178693 }, { NPC_GARRICK_PLAINS, 291044 },
++    { NPC_LINDIE_PLAINS, 178695 }, { NPC_LINDIE_PLAINS, 178696 }, { NPC_GARRICK_PLAINS, 291045 } };
++static std::pair<uint32, uint32> const ScoutLinesH[] = { { NPC_CORK_PLAINS, 196290 }, { NPC_GRIMAXE_PLAINS, 290966 },
++    { NPC_CORK_PLAINS, 196293 }, { NPC_CORK_PLAINS, 196295 }, { NPC_GRIMAXE_PLAINS, 290967 } };
++
++// Finding the Lost Expedition's goal: the abandoned camp (TrinityCore's camp point)
++static Position const AbandonedCamp = { -249.059f, -2492.52f, 18.0742f, 0.0f };
++
++// A conversation line: the speaker (the nearest creature of the entries) says the broadcast text to the player,
++// after a delay (the speaker looked up again then, so it may have despawned or moved away meanwhile). A whisper
++// reaches the player wherever they are (lines over the radio, retail's talking heads far from the speaker)
++static void SayLine(Player* player, std::initializer_list<uint32> entries, uint32 broadcastTextId,
++    Milliseconds delay = 0ms, bool whisper = false)
++{
++    std::vector<uint32> speakers(entries);
++    ObjectGuid playerGuid = player->GetGUID();
++    auto say = [playerGuid, speakers, broadcastTextId, whisper]()
++    {
++        Player* p = ObjectAccessor::FindPlayer(playerGuid);
++        if (!p)
++            return;
++        Creature* best = nullptr;
++        for (uint32 entry : speakers)
++            if (Creature* c = p->FindNearestCreature(entry, whisper ? 300.0f : 60.0f, true))
++                if (!best || p->GetDistance(c) < p->GetDistance(best))
++                    best = c;
++        if (best && whisper)
++            best->Whisper(broadcastTextId, p);
++        else if (best)
++            best->Say(broadcastTextId, p);
++    };
++    if (delay == 0ms)
++        say();
++    else
++        player->m_Events.AddEventAtOffset(std::move(say), delay);
++}
++
++static bool IsAlliance(Player* player) { return player->GetTeamId() == TEAM_ALLIANCE; }
++
++// ---- quest events ----------------------------------------------------------------------------------------------
++
++class ExilesReachQuestScript : public PlayerScript
++{
++public:
++    ExilesReachQuestScript() : PlayerScript("ExilesReachQuestScript",
++        { PLAYERHOOK_ON_PLAYER_QUEST_ACCEPT, PLAYERHOOK_ON_PLAYER_COMPLETE_QUEST, PLAYERHOOK_ON_UPDATE_AREA }) { }
++
++    // Finding the Lost Expedition: reaching the Abandoned Camp finds it (retail: an area trigger pinging the leader).
++    // The Alliance quest is an exploration, the Horde one a credit
++    void OnPlayerUpdateArea(Player* player, uint32 /*oldArea*/, uint32 newArea) override
++    {
++        if (newArea != AREA_ABANDONED_CAMP)
++            return;
++        uint32 quest = IsAlliance(player) ? QUEST_FINDING_THE_LOST_EXPEDITION_A : QUEST_FINDING_THE_LOST_EXPEDITION_H;
++        if (player->GetQuestStatus(quest) != QUEST_STATUS_INCOMPLETE)
++            return;
++        player->KilledMonsterCredit(CREDIT_LOST_EXPEDITION_H);
++        player->AreaExploredOrEventHappens(quest);
++    }
++
++    void OnPlayerQuestAccept(Player* player, Quest const* quest) override
++    {
++        switch (quest->GetQuestId())
++        {
++            case QUEST_WARMING_UP_A:
++                SayLine(player, { NPC_GARRICK_SHIP }, LINE_WARMING_UP_ACCEPT_A);
++                break;
++            case QUEST_WARMING_UP_H:
++                SayLine(player, { NPC_GRIMAXE_SHIP_LOWER, NPC_GRIMAXE_SHIP_LOWER2 }, LINE_WARMING_UP_ACCEPT_H);
++                break;
++            case QUEST_BRACE_FOR_IMPACT_A:
++                SayLine(player, { NPC_GARRICK_SHIP }, LINE_BELOW_DECKS_A);
++                SayLine(player, { NPC_COLE_SHIP }, LINE_STORM_A, 3s);
++                break;
++            case QUEST_BRACE_FOR_IMPACT_H:
++                SayLine(player, { NPC_GRIMAXE_SHIP_UPPER, NPC_GRIMAXE_SHIP_LOWER }, LINE_BELOW_DECKS_H);
++                SayLine(player, { NPC_THROG_SHIP }, LINE_STORM_H, 3s);
++                break;
++            case QUEST_MURLOC_MANIA_A:
++                SayLine(player, { NPC_GARRICK_BEACH }, LINE_MURLOC_MANIA_A);
++                break;
++            case QUEST_MURLOC_MANIA_H:
++                SayLine(player, { NPC_GRIMAXE_BEACH }, LINE_MURLOC_MANIA_H);
++                break;
++            case QUEST_FINDING_THE_LOST_EXPEDITION_A:
++            case QUEST_FINDING_THE_LOST_EXPEDITION_H:
++                SummonFollower(player, IsAlliance(player) ? NPC_GARRICK_FOLLOWER : NPC_GRIMAXE_FOLLOWER);
++                break;
++            case QUEST_ENHANCED_COMBAT_TACTICS_A:
++            case QUEST_ENHANCED_COMBAT_TACTICS_H:
++                SummonFollower(player, IsAlliance(player) ? NPC_TRAINER_A : NPC_TRAINER_H);
++                break;
++            case QUEST_NORTHBOUND_A:
++            case QUEST_NORTHBOUND_H:
++                SummonFollower(player, IsAlliance(player) ? NPC_GARRICK_NORTHBOUND : NPC_GRIMAXE_NORTHBOUND);
++                break;
++            case QUEST_TAMING_THE_WILDS_A:
++            case QUEST_TAMING_THE_WILDS_H:
++                TeachTaming(player);
++                break;
++            case QUEST_WESTWARD_BOUND_A:
++            case QUEST_WESTWARD_BOUND_H:
++                SummonFollower(player, IsAlliance(player) ? NPC_BJORN_WESTWARD : NPC_LANA_WESTWARD);
++                SummonFollower(player, IsAlliance(player) ? NPC_ALARIA_WESTWARD : NPC_WONSA_WESTWARD);
++                break;
++            case QUEST_DOWN_WITH_THE_QUILBOAR_A:
++            case QUEST_QUILBOAR_NECROMANCY_A:
++                // with both of the Briarpatch's quests taken the leader and the scout set off (retail's
++                // "validated quest accept")
++                if (player->GetQuestStatus(QUEST_DOWN_WITH_THE_QUILBOAR_A) != QUEST_STATUS_NONE &&
++                    player->GetQuestStatus(QUEST_QUILBOAR_NECROMANCY_A) != QUEST_STATUS_NONE)
++                {
++                    SayLine(player, { NPC_GARRICK_BRIARPATCH }, LINE_BRIARPATCH_1_A);
++                    SayLine(player, { NPC_HUXWORTH_BRIARPATCH }, LINE_BRIARPATCH_2_A, 4s);
++                    SayLine(player, { NPC_GARRICK_BRIARPATCH }, LINE_BRIARPATCH_3_A, 9s);
++                }
++                break;
++            case QUEST_DOWN_WITH_THE_QUILBOAR_H:
++            case QUEST_QUILBOAR_NECROMANCY_H:
++                if (player->GetQuestStatus(QUEST_DOWN_WITH_THE_QUILBOAR_H) != QUEST_STATUS_NONE &&
++                    player->GetQuestStatus(QUEST_QUILBOAR_NECROMANCY_H) != QUEST_STATUS_NONE)
++                {
++                    SayLine(player, { NPC_GRIMAXE_BRIARPATCH }, LINE_BRIARPATCH_1_H);
++                    SayLine(player, { NPC_DAWNTRACKER_BRIARPATCH }, LINE_BRIARPATCH_2_H, 4s);
++                    SayLine(player, { NPC_GRIMAXE_BRIARPATCH }, LINE_BRIARPATCH_3_H, 9s);
++                }
++                break;
++            case QUEST_SCOUT_O_MATIC_A:
++                SayLine(player, { NPC_LINDIE_PLAINS }, LINE_COPTER_1_A);
++                SayLine(player, { NPC_LINDIE_PLAINS }, LINE_COPTER_2_A, 5s);
++                SayLine(player, { NPC_LINDIE_PLAINS }, LINE_COPTER_3_A, 10s);
++                break;
++            case QUEST_CHOPPY_BOOSTER_H:
++                SayLine(player, { NPC_CORK_PLAINS }, LINE_COPTER_1_H);
++                SayLine(player, { NPC_CORK_PLAINS }, LINE_COPTER_2_H, 5s);
++                SayLine(player, { NPC_CORK_PLAINS }, LINE_COPTER_3_H, 10s);
++                break;
++            case QUEST_RESIZING_A:
++                SayLine(player, { NPC_LINDIE_PLAINS }, LINE_RESIZING_A);
++                break;
++            case QUEST_RESIZING_H:
++                SayLine(player, { NPC_CORK_PLAINS }, LINE_RESIZING_H);
++                break;
++            case QUEST_BOAR_RIDE_A:
++                SayLine(player, { NPC_GARRICK_PLAINS }, LINE_BOAR_RIDE_A);
++                break;
++            case QUEST_RE_DEATHER_H:
++                SayLine(player, { NPC_CORK_PLAINS }, LINE_RE_DEATHER_H);
++                break;
++            default:
++                break;
++        }
++    }
++
++    void OnPlayerCompleteQuest(Player* player, Quest const* quest) override
++    {
++        switch (quest->GetQuestId())
++        {
++            case QUEST_WARMING_UP_A:
++                SayLine(player, { NPC_GARRICK_SHIP }, LINE_WARMING_UP_DONE_A);
++                break;
++            case QUEST_WARMING_UP_H:
++                SayLine(player, { NPC_GRIMAXE_SHIP_LOWER, NPC_GRIMAXE_SHIP_LOWER2 }, LINE_WARMING_UP_DONE_H);
++                break;
++            case QUEST_BRACE_FOR_IMPACT_A:      // shipwrecked: the turn-in lands the player on the beach
++                SayLine(player, { NPC_GARRICK_BEACH }, LINE_BEACH_ARRIVAL_A, 4s);
++                break;
++            case QUEST_BRACE_FOR_IMPACT_H:
++                SayLine(player, { NPC_GRIMAXE_BEACH }, LINE_BEACH_ARRIVAL_H, 4s);
++                break;
++            case QUEST_COOKING_MEAT_A:
++                SayLine(player, { NPC_ALARIA_CAMP }, LINE_COOKING_DONE_A);
++                SayLine(player, { NPC_GARRICK_CAMP }, LINE_COOKING_LEADER_A, 4s);
++                break;
++            case QUEST_COOKING_MEAT_H:
++                SayLine(player, { NPC_WONSA_CAMP }, LINE_COOKING_DONE_H);
++                SayLine(player, { NPC_GRIMAXE_CAMP }, LINE_COOKING_LEADER_H, 4s);
++                break;
++            default:
++                break;
++        }
++    }
++
++private:
++    // Taming the Wilds: the hunter scout teaches taming (retail's level 1 hunters lack it; 3.3.5a's learn it at 10):
++    // Tame Beast and the pet spells, then sends the player off to tame a beast
++    static void TeachTaming(Player* player)
++    {
++        bool alliance = IsAlliance(player);
++        uint32 scout = alliance ? NPC_HUXWORTH_BRIARPATCH : NPC_DAWNTRACKER_BRIARPATCH;
++        SayLine(player, { scout }, alliance ? LINE_TAMING_TEACH_A : LINE_TAMING_TEACH_H);
++        ObjectGuid guid = player->GetGUID();
++        player->m_Events.AddEventAtOffset([guid]()
++        {
++            Player* p = ObjectAccessor::FindPlayer(guid);
++            if (!p || p->getClass() != CLASS_HUNTER)
++                return;
++            // Tame Beast, Call / Dismiss / Revive / Feed Pet
++            for (uint32 spell : { 1515u, 883u, 2641u, 982u, 6991u })
++                if (!p->HasSpell(spell))
++                    p->learnSpell(spell);
++        }, 6s);
++        SayLine(player, { scout }, alliance ? LINE_TAMING_FIND_A : LINE_TAMING_FIND_H, 7s);
++    }
++
++    // a personal summon beside the player: a leader following them (npc_er_follower), Enhanced Combat Tactics'
++    // trainer (npc_er_combat_trainer)
++    static void SummonFollower(Player* player, uint32 entry)
++    {
++        Position pos = player->GetNearPosition(2.0f, static_cast<float>(M_PI) / 2);
++        player->SummonCreature(entry, pos, TEMPSUMMON_MANUAL_DESPAWN, 0, 0, nullptr, true);
++    }
++};
++
++// ---- the ships --------------------------------------------------------------------------------------------------
++
++enum ShipSparringData
++{
++    EVENT_SPAR_ATTACK = 1,
++    FACTION_SPAR      = 14,
++};
++
++// 160664 - Private Cole, 166583 - Grunt Throg: Stand Your Ground. They spar with whoever takes the quest from them,
++// never taking them below 95% health, and yield at 30%, crediting the spar (TrinityCore summons a sparring copy)
++struct npc_er_ship_sparring : public ScriptedAI
++{
++    npc_er_ship_sparring(Creature* creature) : ScriptedAI(creature) { }
++
++    void Reset() override
++    {
++        _jumped = false;
++        me->RestoreFaction();
++    }
++
++    bool Alliance() const { return me->GetEntry() == NPC_COLE_SHIP; }
++
++    void sQuestAccept(Player* player, Quest const* quest) override
++    {
++        if (quest->GetQuestId() != QUEST_STAND_YOUR_GROUND_A && quest->GetQuestId() != QUEST_STAND_YOUR_GROUND_H)
++            return;
++        if (me->IsInCombat())
++            return;
++        _opponent = player->GetGUID();
++        me->Say(Alliance() ? LINE_SPAR_PREFIGHT_A : LINE_SPAR_PREFIGHT_H, player);
++        events.ScheduleEvent(EVENT_SPAR_ATTACK, 3s);
++    }
++
++    void JustEngagedWith(Unit* /*who*/) override
++    {
++        me->Say(Alliance() ? LINE_SPAR_AGGRO_A : LINE_SPAR_AGGRO_H);
++    }
++
++    void DamageDealt(Unit* victim, uint32& damage, DamageEffectType /*type*/, SpellSchoolMask /*mask*/) override
++    {
++        if (victim->GetHealthPct() < 95.0f)
++            damage = 0;
++    }
++
++    void DamageTaken(Unit* attacker, uint32& damage, DamageEffectType /*type*/, SpellSchoolMask /*mask*/) override
++    {
++        if (!_jumped && me->HealthBelowPctDamaged(65, damage))
++        {
++            _jumped = true;
++            me->Say(Alliance() ? LINE_SPAR_FACE_A : LINE_SPAR_FACE_H);
++        }
++        if (!me->HealthBelowPctDamaged(30, damage))
++            return;
++        damage = 0;
++        Player* player = attacker ? attacker->GetCharmerOrOwnerPlayerOrPlayerItself() : nullptr;
++        if (player)
++        {
++            player->KilledMonsterCredit(CREDIT_SPAR);
++            me->Say(Alliance() ? LINE_SPAR_YIELD_A : LINE_SPAR_YIELD_H, player);
++        }
++        me->SetFullHealth();
++        EnterEvadeMode(EVADE_REASON_OTHER);
++    }
++
++    void UpdateAI(uint32 diff) override
++    {
++        events.Update(diff);
++        if (events.ExecuteEvent() == EVENT_SPAR_ATTACK)
++        {
++            if (Player* player = ObjectAccessor::GetPlayer(*me, _opponent))
++            {
++                me->SetFaction(FACTION_SPAR);
++                AttackStart(player);
++            }
++        }
++        if (!UpdateVictim())
++            return;
++        DoMeleeAttackIfReady();
++    }
++
++private:
++    ObjectGuid _opponent;
++    bool _jumped = false;
++};
++
++// ---- the beach --------------------------------------------------------------------------------------------------
++
++enum BeachSurvivorData
++{
++    NPC_BJORN_LAYING    = 156609,
++    NPC_AUSTIN_LAYING   = 156610,
++    NPC_KEE_LA_LAYING   = 156612,
++    NPC_BO_LAYING       = 166786,
++    NPC_MITHDRAN_LAYING = 166791,
++    NPC_LANA_LAYING     = 166796,
++
++    EVENT_SURVIVOR_SALUTE = 1,
++    EVENT_SURVIVOR_LIE_DOWN,
++};
++
++static uint32 SurvivorLine(uint32 entry)
++{
++    switch (entry)
++    {
++        case NPC_BJORN_LAYING:    return 178943;    // "Nasty storm! It must'a hit the first boat, too."
++        case NPC_AUSTIN_LAYING:   return 178945;    // "Never seen a storm like that..."
++        case NPC_KEE_LA_LAYING:   return 178944;    // "Don't worry, we'll find the expedition."
++        case NPC_BO_LAYING:       return 195930;    // "My thanks. We'll find the expedition yet."
++        case NPC_MITHDRAN_LAYING: return 195932;    // "Mark my words, that storm was unnatural."
++        case NPC_LANA_LAYING:     return 195924;    // "Quite the storm. Probably hit the first boat, too."
++        default:                  return 0;
++    }
++}
++
++// Emergency First Aid's survivors: retail bandages them with the quest's spell; here talking to one (gossip flag)
++// bandages them. They get up, thank the player and salute, then lie down again for the next player (retail
++// swaps in a personal standing copy that walks off)
++struct npc_er_beach_survivor : public ScriptedAI
++{
++    npc_er_beach_survivor(Creature* creature) : ScriptedAI(creature) { }
++
++    void InitializeAI() override
++    {
++        _standState = me->getStandState();
++        ScriptedAI::InitializeAI();
++    }
++
++    // Talking to them bandages them too: the gossip npcflag reliably reaches the client, which the spellclick one did
++    // not (the Horde survivors could never be clicked)
++    void sGossipHello(Player* player) override
++    {
++        CloseGossipMenuFor(player);
++        Bandage(player);
++    }
++
++    void OnSpellClick(Unit* clicker, bool& /*result*/) override
++    {
++        Bandage(clicker->ToPlayer());
++    }
++
++    void Bandage(Player* player)
++    {
++        if (!player || _up)
++            return;
++        _up = true;
++        player->KilledMonsterCredit(me->GetEntry());
++        me->SetStandState(UNIT_STAND_STATE_STAND);
++        me->SetFacingToObject(player);
++        if (uint32 line = SurvivorLine(me->GetEntry()))
++            me->Say(line, player);
++        events.ScheduleEvent(EVENT_SURVIVOR_SALUTE, 3s);
++    }
++
++    void UpdateAI(uint32 diff) override
++    {
++        events.Update(diff);
++        switch (events.ExecuteEvent())
++        {
++            case EVENT_SURVIVOR_SALUTE:
++                me->HandleEmoteCommand(EMOTE_ONESHOT_SALUTE);
++                events.ScheduleEvent(EVENT_SURVIVOR_LIE_DOWN, 20s);
++                break;
++            case EVENT_SURVIVOR_LIE_DOWN:
++                _up = false;
++                me->SetStandState(_standState);
++                me->SetFacingTo(me->GetHomePosition().GetOrientation());
++                break;
++            default:
++                break;
++        }
++    }
++
++private:
++    uint8 _standState = UNIT_STAND_STATE_STAND;
++    bool _up = false;
++};
++
++enum FollowerData
++{
++    EVENT_FOLLOWER_START    = 1,
++    EVENT_FOLLOWER_CHECK,
++    POINT_FOLLOWER_GOAL     = 1,
++};
++
++struct ErFollowerInfo
++{
++    uint32 Entry;
++    uint32 Quest;
++    uint32 StartLine;       // said on setting off
++    Position Goal;          // walked to once the player gets there
++    uint32 GoalLine;        // said there (0: none)
++    uint32 OtherSpeaker;    // and who answers (0: no one)
++    uint32 OtherLine;
++};
++
++static ErFollowerInfo const Followers[] =
++{
++    // Finding the Lost Expedition: the leader sends the survivors off and finds the expedition's last survivor
++    { NPC_GARRICK_FOLLOWER, QUEST_FINDING_THE_LOST_EXPEDITION_A, LINE_EXPEDITION_A, AbandonedCamp, LINE_CAMP_LEADER_A,
++      NPC_ALARIA_CAMP, LINE_CAMP_HUNGRY_A },
++    { NPC_GRIMAXE_FOLLOWER, QUEST_FINDING_THE_LOST_EXPEDITION_H, LINE_EXPEDITION_H, AbandonedCamp, LINE_CAMP_LEADER_H,
++      NPC_WONSA_CAMP, LINE_CAMP_HUNGRY_H },
++    // Westward Bound: the scouts come along to Hrun's pit (the enders standing there)
++    { NPC_BJORN_WESTWARD, QUEST_WESTWARD_BOUND_A, 178906, { 89.684f, -2249.26f, 94.7782f, 0.0f }, 178907, 0, 0 },
++    { NPC_ALARIA_WESTWARD, QUEST_WESTWARD_BOUND_A, 0, { 91.9826f, -2246.83f, 94.4823f, 0.0f }, 0, 0, 0 },
++    { NPC_LANA_WESTWARD, QUEST_WESTWARD_BOUND_H, 196409, { 92.0156f, -2246.91f, 94.4974f, 0.0f }, 196410, 0, 0 },
++    { NPC_WONSA_WESTWARD, QUEST_WESTWARD_BOUND_H, 0, { 89.2656f, -2248.96f, 94.7457f, 0.0f }, 0, 0, 0 },
++    // Northbound: the leader leaves Alaria / Won'sa to rest and comes along to the Quilboar Briarpatch
++    { NPC_GARRICK_NORTHBOUND, QUEST_NORTHBOUND_A, LINE_NORTHBOUND_A, { -142.62154f, -2641.0364f, 48.775497f, 6.07f }, 0,
++      0, 0 },
++    { NPC_GRIMAXE_NORTHBOUND, QUEST_NORTHBOUND_H, LINE_NORTHBOUND_H, { -142.56076f, -2640.9915f, 48.755478f, 6.07f }, 0,
++      0, 0 },
++};
++
++// 165359 / 166805 (Finding the Lost Expedition), 165360 / 175034 (Northbound) - Captain Garrick, Warlord Breka
++// Grimaxe; 156891 / 156803, 167225 / 167226 (Westward Bound) - the scouts: summoned on the quest's accept (visible to
++// the player only), they follow the player to the quest's goal and walk there once the player arrives (ErFollowerInfo).
++// The spawned ones with these entries (Westward Bound's enders at the pit) have nothing to do
++struct npc_er_follower : public ScriptedAI
++{
++    npc_er_follower(Creature* creature) : ScriptedAI(creature) { }
++
++    ErFollowerInfo const* Info() const
++    {
++        for (ErFollowerInfo const& info : Followers)
++            if (info.Entry == me->GetEntry())
++                return &info;
++        return nullptr;
++    }
++
++    Player* Owner() const
++    {
++        TempSummon* summon = me->ToTempSummon();
++        Unit* owner = summon ? summon->GetSummonerUnit() : nullptr;
++        return owner ? owner->ToPlayer() : nullptr;
++    }
++
++    void IsSummonedBy(WorldObject* /*summoner*/) override
++    {
++        me->SetReactState(REACT_PASSIVE);
++        events.ScheduleEvent(EVENT_FOLLOWER_START, 1s);
++    }
++
++    void MovementInform(uint32 type, uint32 id) override
++    {
++        if (type == POINT_MOTION_TYPE && id == POINT_FOLLOWER_GOAL)
++        {
++            if (ErFollowerInfo const* info = Info())
++                me->SetFacingTo(info->Goal.GetOrientation());
++            // Custom: 10s left it standing inside the spawned leader the player now sees at the same spot
++            me->DespawnOrUnsummon(2s);
++        }
++    }
++
++    void UpdateAI(uint32 diff) override
++    {
++        events.Update(diff);
++        ErFollowerInfo const* info = Info();
++        if (!info)
++            return;
++        switch (events.ExecuteEvent())
++        {
++            case EVENT_FOLLOWER_START:
++                if (Player* owner = Owner())
++                {
++                    if (info->StartLine)
++                        me->Say(info->StartLine, owner);
++                    me->GetMotionMaster()->MoveFollow(owner, 2.0f, static_cast<float>(M_PI) / 4);
++                }
++                events.ScheduleEvent(EVENT_FOLLOWER_CHECK, 2s);
++                break;
++            case EVENT_FOLLOWER_CHECK:
++            {
++                Player* owner = Owner();
++                // the player left, dropped the quest or went elsewhere: no follower
++                if (!owner || owner->GetQuestStatus(info->Quest) == QUEST_STATUS_NONE ||
++                    !me->IsWithinDist(owner, 80.0f))
++                {
++                    me->DespawnOrUnsummon();
++                    break;
++                }
++                if (owner->GetDistance(info->Goal) > 25.0f)
++                {
++                    events.ScheduleEvent(EVENT_FOLLOWER_CHECK, 1s);
++                    break;
++                }
++                if (info->OtherSpeaker)
++                    SayLine(owner, { info->OtherSpeaker }, info->OtherLine);
++                if (info->GoalLine)
++                    me->Say(info->GoalLine, owner);
++                me->GetMotionMaster()->Clear();
++                me->GetMotionMaster()->MovePoint(POINT_FOLLOWER_GOAL, info->Goal);
++                break;
++            }
++            default:
++                break;
++        }
++    }
++};
++
++// ---- the abandoned camp -----------------------------------------------------------------------------------------
++
++enum CombatTrainerData
++{
++    EVENT_TRAINER_CHECK     = 1,
++    EVENT_TRAINER_LEAVE,
++    POINT_TRAINER_WALK      = 1,
++    POINT_TRAINER_SPOT,
++    POINT_TRAINER_HOME,
++    TRAINER_CREDITS         = 3,
++    FACTION_TRAINER_SPAR    = 14,
++};
++
++static Position const TrainerWalkPosition = { -250.60243f, -2485.2517f, 17.787413f, 0.0f };
++static Position const TrainerSpotPosition = { -231.5225f, -2480.5276f, 19.019197f, 0.0f };
++
++// 164577 - Alliance Sparring Partner, 166916 - Horde Sparring Partner: Enhanced Combat Tactics. The camp's leader
++// spars with the player (a personal summon), never taking them below 91% health and never going down. Retail checks
++// each class's level 1 rotation (Charge, Crusader Strike, Primal Strike, Fire Blast...), which 3.3.5a's level 1 classes
++// mostly lack: here any of the player's own class abilities landing on the trainer is a credit, one per 2.5 seconds,
++// TRAINER_CREDITS of them. The warrior keeps retail's Charge lines
++struct npc_er_combat_trainer : public ScriptedAI
++{
++    npc_er_combat_trainer(Creature* creature) : ScriptedAI(creature) { }
++
++    bool Alliance() const { return me->GetEntry() == NPC_TRAINER_A; }
++    uint32 Quest() const { return Alliance() ? QUEST_ENHANCED_COMBAT_TACTICS_A : QUEST_ENHANCED_COMBAT_TACTICS_H; }
++
++    Player* Owner() const
++    {
++        TempSummon* summon = me->ToTempSummon();
++        Unit* owner = summon ? summon->GetSummonerUnit() : nullptr;
++        return owner ? owner->ToPlayer() : nullptr;
++    }
++
++    void IsSummonedBy(WorldObject* /*summoner*/) override
++    {
++        me->SetReactState(REACT_PASSIVE);
++        me->SetImmuneToPC(true);
++        if (Player* owner = Owner())
++            me->Say(Alliance() ? LINE_TRAINING_WALK_A : LINE_TRAINING_WALK_H, owner);
++        me->SetWalk(true);
++        me->GetMotionMaster()->MovePoint(POINT_TRAINER_WALK, TrainerWalkPosition);
++        events.ScheduleEvent(EVENT_TRAINER_CHECK, 1s);
++    }
++
++    void MovementInform(uint32 type, uint32 id) override
++    {
++        if (type != POINT_MOTION_TYPE)
++            return;
++        switch (id)
++        {
++            case POINT_TRAINER_WALK:
++                me->SetWalk(false);
++                me->GetMotionMaster()->MovePoint(POINT_TRAINER_SPOT, TrainerSpotPosition);
++                break;
++            case POINT_TRAINER_SPOT:
++                if (Player* owner = Owner())
++                {
++                    me->SetFacingToObject(owner);
++                    me->SetFaction(FACTION_TRAINER_SPAR);
++                    me->SetImmuneToPC(false);
++                    me->SetReactState(REACT_DEFENSIVE);
++                    uint8 cls = owner->getClass();
++                    uint32 line = cls == CLASS_WARRIOR ? (Alliance() ? LINE_TRAINING_CHARGE_A : LINE_TRAINING_CHARGE_H)
++                        : owner->getPowerType() == POWER_MANA && cls != CLASS_PALADIN && cls != CLASS_HUNTER
++                        ? (Alliance() ? LINE_TRAINING_RANGED_A : LINE_TRAINING_RANGED_H)
++                        : (Alliance() ? LINE_TRAINING_READY_A : LINE_TRAINING_READY_H);
++                    me->Say(line, owner);
++                }
++                break;
++            case POINT_TRAINER_HOME:
++                me->DespawnOrUnsummon(2s);
++                break;
++            default:
++                break;
++        }
++    }
++
++    void SpellHit(Unit* caster, SpellInfo const* spellInfo) override
++    {
++        Player* owner = Owner();
++        if (!owner || caster != owner || _done || GameTime::GetGameTimeMS() < _nextCredit || spellInfo->IsPassive())
++            return;
++        ChrClassesEntry const* cls = sChrClassesStore.LookupEntry(owner->getClass());
++        if (!cls || spellInfo->SpellFamilyName != cls->spellfamily)
++            return;
++        _nextCredit = GameTime::GetGameTimeMS() + 2500ms;
++        owner->KilledMonsterCredit(NPC_TRAINER_A);
++        uint32 credits = owner->GetReqKillOrCastCurrentCount(Quest(), NPC_TRAINER_A);
++        if (credits >= TRAINER_CREDITS || owner->GetQuestStatus(Quest()) == QUEST_STATUS_COMPLETE)
++        {
++            _done = true;
++            me->Say(Alliance() ? LINE_TRAINING_DONE_A : LINE_TRAINING_DONE_H, owner);
++            events.ScheduleEvent(EVENT_TRAINER_LEAVE, 2s);
++        }
++        else if (owner->getClass() == CLASS_WARRIOR)
++            me->Say(credits == 1 ? (Alliance() ? LINE_TRAINING_CHARGE1_A : LINE_TRAINING_CHARGE1_H)
++                : (Alliance() ? LINE_TRAINING_CHARGE2_A : LINE_TRAINING_CHARGE2_H), owner);
++    }
++
++    void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType /*type*/, SpellSchoolMask /*mask*/) override
++    {
++        if (damage >= me->GetHealth())
++            damage = me->GetHealth() - 1;
++    }
++
++    void DamageDealt(Unit* victim, uint32& damage, DamageEffectType /*type*/, SpellSchoolMask /*mask*/) override
++    {
++        if (victim->GetHealthPct() < 91.0f)
++            damage = 0;
++    }
++
++    void EnterEvadeMode(EvadeReason why) override
++    {
++        if (_done)
++            return;
++        ScriptedAI::EnterEvadeMode(why);
++    }
++
++    void UpdateAI(uint32 diff) override
++    {
++        events.Update(diff);
++        switch (events.ExecuteEvent())
++        {
++            case EVENT_TRAINER_CHECK:
++            {
++                Player* owner = Owner();
++                if (!owner || owner->GetQuestStatus(Quest()) == QUEST_STATUS_NONE || !me->IsWithinDist(owner, 80.0f))
++                {
++                    me->DespawnOrUnsummon();
++                    return;
++                }
++                events.ScheduleEvent(EVENT_TRAINER_CHECK, 1s);
++                break;
++            }
++            case EVENT_TRAINER_LEAVE:
++                events.CancelEvent(EVENT_TRAINER_CHECK);
++                me->CombatStop(true);
++                me->RestoreFaction();
++                me->SetImmuneToPC(true);
++                me->SetReactState(REACT_PASSIVE);
++                me->SetFullHealth();
++                me->GetMotionMaster()->Clear();
++                me->GetMotionMaster()->MovePoint(POINT_TRAINER_HOME, AbandonedCamp);
++                return;
++            default:
++                break;
++        }
++        if (!UpdateVictim())
++            return;
++        DoMeleeAttackIfReady();
++    }
++
++private:
++    Milliseconds _nextCredit = 0ms;
++    bool _done = false;
++};
++
++// ---- the Quilboar Briarpatch ------------------------------------------------------------------------------------
++
++enum BriarpatchData
++{
++    NPC_QUILBOAR_GEOMANCER  = 150238,
++    NPC_LINDIE_PRISONER     = 154301,
++    NPC_CORK_PRISONER       = 167008,
++
++    // retail's spells have no 3.3.5a counterpart: stock NPC spells of the kind
++    SPELL_STRIKE            = 11976,    // Quilboar Warrior's Brutal Strike
++    SPELL_LIGHTNING_BOLT    = 9532,     // Quilboar Geomancer's Earth Bolt
++    SPELL_EARTH_SHOCK       = 13281,    // Geolord Grek'og's Earth Bolt
++    SPELL_THUNDERCLAP       = 8078,     // Geolord Grek'og's Upheaval, Gork the Basher's Earthshatter
++    SPELL_BACKHAND          = 6253,     // Gork the Basher's Backhand
++
++    SAY_AGGRO               = 0,        // creature_text groups (TrinityCore's)
++    SAY_DEATH               = 1,
++
++    LINE_GEOLORD_AGGRO      = 178952,
++    LINE_LINDIE_HELP        = 191077,
++    LINE_CORK_HELP          = 196264,
++    LINE_LINDIE_FREED       = 176943,
++    LINE_CORK_FREED         = 196265,
++
++    EVENT_ABILITY_1         = 1,
++    EVENT_ABILITY_2,
++    EVENT_PRISONER_HELP,
++    EVENT_PRISONER_RUN,
++
++    ACTION_FREE_PRISONER    = 1,
++};
++
++static Position const PrisonerPosition = { 16.4271f, -2511.82f, 78.8215f, 5.66398f };
++static Position const PrisonerJumpPosition = { 19.5174f, -2513.75f, 74.0545f, 0.0f };
++static Position const PrisonerRunPosition = { 51.005207f, -2485.644f, 78.15223f, 0.0f };
++
++// 150237 - Quilboar Warrior, 150238 - Quilboar Geomancer: a battle cry and a death cry now and then
++struct npc_er_quilboar : public ScriptedAI
++{
++    npc_er_quilboar(Creature* creature) : ScriptedAI(creature) { }
++
++    void Reset() override { events.Reset(); }
++
++    void JustEngagedWith(Unit* who) override
++    {
++        if (roll_chance_f(33.3f))
++            Talk(SAY_AGGRO, who);
++        events.ScheduleEvent(EVENT_ABILITY_1, 3s, 5s);
++    }
++
++    void JustDied(Unit* killer) override
++    {
++        if (roll_chance_f(33.3f))
++            Talk(SAY_DEATH, killer);
++    }
++
++    void UpdateAI(uint32 diff) override
++    {
++        if (!UpdateVictim())
++            return;
++        events.Update(diff);
++        if (me->HasUnitState(UNIT_STATE_CASTING))
++            return;
++        if (events.ExecuteEvent() == EVENT_ABILITY_1)
++        {
++            bool geomancer = me->GetEntry() == NPC_QUILBOAR_GEOMANCER;
++            DoCastVictim(geomancer ? SPELL_LIGHTNING_BOLT : SPELL_STRIKE);
++            if (geomancer)
++                events.ScheduleEvent(EVENT_ABILITY_1, 3s, 10s);
++            else
++                events.ScheduleEvent(EVENT_ABILITY_1, 8s, 12s);
++        }
++        DoMeleeAttackIfReady();
++    }
++};
++
++// 156676 - Gork the Basher (TrinityCore's Ogre Overseer)
++struct npc_er_ogre_overseer : public ScriptedAI
++{
++    npc_er_ogre_overseer(Creature* creature) : ScriptedAI(creature) { }
++
++    void Reset() override { events.Reset(); }
++
++    void JustEngagedWith(Unit* who) override
++    {
++        Talk(SAY_AGGRO, who);
++        events.ScheduleEvent(EVENT_ABILITY_1, 5s);
++        events.ScheduleEvent(EVENT_ABILITY_2, 10s, 15s);
++    }
++
++    void JustDied(Unit* killer) override
++    {
++        Talk(SAY_DEATH, killer);
++    }
++
++    void UpdateAI(uint32 diff) override
++    {
++        if (!UpdateVictim())
++            return;
++        events.Update(diff);
++        if (me->HasUnitState(UNIT_STATE_CASTING))
++            return;
++        switch (events.ExecuteEvent())
++        {
++            case EVENT_ABILITY_1:
++                DoCastVictim(SPELL_BACKHAND);
++                events.ScheduleEvent(EVENT_ABILITY_1, 15s, 20s);
++                break;
++            case EVENT_ABILITY_2:
++                DoCastAOE(SPELL_THUNDERCLAP);
++                events.ScheduleEvent(EVENT_ABILITY_2, 15s, 20s);
++                break;
++            default:
++                break;
++        }
++        DoMeleeAttackIfReady();
++    }
++};
++
++// 151091 - Geolord Grek'og: his ritual holds the expedition's engineer (Lindie Springstock for the Alliance, Cork
++// Fizzlepop for the Horde: retail picks by the instance's team, here by the team of who attacks him), freed when he
++// dies
++struct npc_er_geolord : public ScriptedAI
++{
++    npc_er_geolord(Creature* creature) : ScriptedAI(creature), _summons(creature) { }
++
++    void Reset() override
++    {
++        events.Reset();
++        _summons.DespawnAll();
++    }
++
++    void JustSummoned(Creature* summon) override { _summons.Summon(summon); }
++
++    void JustEngagedWith(Unit* who) override
++    {
++        Player* player = who->GetCharmerOrOwnerPlayerOrPlayerItself();
++        me->Say(LINE_GEOLORD_AGGRO, player);
++        if (player && _summons.empty())
++            me->SummonCreature(IsAlliance(player) ? NPC_LINDIE_PRISONER : NPC_CORK_PRISONER, PrisonerPosition,
++                TEMPSUMMON_MANUAL_DESPAWN);
++        events.ScheduleEvent(EVENT_ABILITY_1, 3s, 5s);
++        events.ScheduleEvent(EVENT_ABILITY_2, 10s, 15s);
++    }
++
++    void JustDied(Unit* /*killer*/) override
++    {
++        for (ObjectGuid const& guid : _summons)
++            if (Creature* prisoner = ObjectAccessor::GetCreature(*me, guid))
++                prisoner->AI()->DoAction(ACTION_FREE_PRISONER);
++        _summons.clear();
++    }
++
++    void UpdateAI(uint32 diff) override
++    {
++        if (!UpdateVictim())
++            return;
++        events.Update(diff);
++        if (me->HasUnitState(UNIT_STATE_CASTING))
++            return;
++        switch (events.ExecuteEvent())
++        {
++            case EVENT_ABILITY_1:
++                DoCastVictim(SPELL_EARTH_SHOCK);
++                events.ScheduleEvent(EVENT_ABILITY_1, 10s, 12s);
++                break;
++            case EVENT_ABILITY_2:
++                DoCastAOE(SPELL_THUNDERCLAP);
++                events.ScheduleEvent(EVENT_ABILITY_2, 10s, 15s);
++                break;
++            default:
++                break;
++        }
++        DoMeleeAttackIfReady();
++    }
++
++private:
++    SummonList _summons;
++};
++
++// 154301 - Lindie Springstock, 167008 - Cork Fizzlepop: held over the Geolord's ritual, they call for help, and once
++// freed jump down, cheer and run off
++struct npc_er_briarpatch_prisoner : public ScriptedAI
++{
++    npc_er_briarpatch_prisoner(Creature* creature) : ScriptedAI(creature) { }
++
++    bool Alliance() const { return me->GetEntry() == NPC_LINDIE_PRISONER; }
++
++    void IsSummonedBy(WorldObject* /*summoner*/) override
++    {
++        me->SetReactState(REACT_PASSIVE);
++        me->SetDisableGravity(true);
++        me->SetControlled(true, UNIT_STATE_ROOT);
++        events.ScheduleEvent(EVENT_PRISONER_HELP, 2s);
++    }
++
++    void DoAction(int32 action) override
++    {
++        if (action != ACTION_FREE_PRISONER)
++            return;
++        events.Reset();
++        me->SetControlled(false, UNIT_STATE_ROOT);
++        me->SetDisableGravity(false);
++        me->GetMotionMaster()->MoveJump(PrisonerJumpPosition, 8.0f, 8.0f);
++        me->Say(Alliance() ? LINE_LINDIE_FREED : LINE_CORK_FREED);
++        events.ScheduleEvent(EVENT_PRISONER_RUN, 4s);
++    }
++
++    void UpdateAI(uint32 diff) override
++    {
++        events.Update(diff);
++        switch (events.ExecuteEvent())
++        {
++            case EVENT_PRISONER_HELP:
++                me->Say(Alliance() ? LINE_LINDIE_HELP : LINE_CORK_HELP);
++                break;
++            case EVENT_PRISONER_RUN:
++                me->GetMotionMaster()->MovePoint(0, PrisonerRunPosition);
++                me->DespawnOrUnsummon(5s);
++                break;
++            default:
++                break;
++        }
++    }
++};
++
++// ---- the plains -------------------------------------------------------------------------------------------------
++
++enum PlainsData
++{
++    // F-137's SCOUT_FLIGHTS: taxi nodes of the scouting flights (start, end)
++    TAXI_SCOUT_A_START      = 429,
++    TAXI_SCOUT_A_END        = 430,
++    TAXI_SCOUT_H_START      = 431,
++    TAXI_SCOUT_H_END        = 432,
++
++    SPELL_SHADOW_BOLT       = 695,      // Torgok's Spirit Bolt
++
++    LINE_TORGOK_DEAD_1_A    = 187073,   // Captain Garrick
++    LINE_TORGOK_DEAD_2_A    = 178791,   // Henry Garrick
++    LINE_TORGOK_DEAD_3_A    = 178792,   // Captain Garrick
++    LINE_TORGOK_DEAD_1_H    = 196369,   // Shuja Grimaxe
++    LINE_TORGOK_DEAD_2_H    = 196368,   // Warlord Breka Grimaxe
++};
++
++// 156518 - Scout-o-Matic 5000, 167027 - Choppy Booster Mk. 5: The Scout-o-Matic 5000 / The Choppy Booster Mk. 5.
++// Retail flies the player on the copter (a vehicle) over the ogre ruins, where the camera spots Wrathion, and back;
++// here talking to it takes a taxi flight on the copter along the same path (F-137's SCOUT_FLIGHTS), the camp talking
++// over the radio, and the landing credits the scouting
++struct npc_er_scout_copter : public ScriptedAI
++{
++    npc_er_scout_copter(Creature* creature) : ScriptedAI(creature) { }
++
++    void sGossipHello(Player* player) override
++    {
++        CloseGossipMenuFor(player);
++        bool alliance = me->GetEntry() == NPC_SCOUT_O_MATIC;
++        uint32 quest = alliance ? QUEST_SCOUT_O_MATIC_A : QUEST_CHOPPY_BOOSTER_H;
++        if (player->GetQuestStatus(quest) != QUEST_STATUS_INCOMPLETE || player->IsInFlight())
++            return;
++        std::vector<uint32> nodes = alliance ? std::vector<uint32>{ TAXI_SCOUT_A_START, TAXI_SCOUT_A_END }
++            : std::vector<uint32>{ TAXI_SCOUT_H_START, TAXI_SCOUT_H_END };
++        uint32 credit = me->GetEntry();
++        if (!player->ActivateTaxiPathTo(nodes))
++        {
++            // no flight (busy, or the DBC rows missing): the quest still goes on
++            player->KilledMonsterCredit(credit);
++            return;
++        }
++        Milliseconds delay = 3s;
++        for (auto const& [speaker, line] : alliance ? std::span(ScoutLinesA) : std::span(ScoutLinesH))
++        {
++            SayLine(player, { speaker }, line, delay, true);
++            delay += 4s;
++        }
++        WaitForLanding(player->GetGUID(), credit);
++    }
++
++    // the scouting is done when the flight is
++    static void WaitForLanding(ObjectGuid guid, uint32 credit)
++    {
++        Player* player = ObjectAccessor::FindPlayer(guid);
++        if (!player)
++            return;
++        player->m_Events.AddEventAtOffset([guid, credit]()
++        {
++            Player* p = ObjectAccessor::FindPlayer(guid);
++            if (!p)
++                return;
++            if (p->IsInFlight())
++                WaitForLanding(guid, credit);
++            else
++                p->KilledMonsterCredit(credit);
++        }, 1s);
++    }
++};
++
++// 162817 - Torgok: the necromancer of the ogre ruins, holding Henry Garrick (Alliance) / Shuja Grimaxe (Horde). Once
++// he dies the leader and the freed prisoner talk (retail's personal copies walk over; here those standing there)
++struct npc_er_torgok : public ScriptedAI
++{
++    npc_er_torgok(Creature* creature) : ScriptedAI(creature) { }
++
++    void Reset() override { events.Reset(); }
++
++    void JustEngagedWith(Unit* who) override
++    {
++        Talk(SAY_AGGRO, who);
++        events.ScheduleEvent(EVENT_ABILITY_1, 2s, 4s);
++    }
++
++    void JustDied(Unit* killer) override
++    {
++        Talk(SAY_DEATH, killer);
++        Player* player = killer ? killer->GetCharmerOrOwnerPlayerOrPlayerItself() : nullptr;
++        if (!player)
++            return;
++        if (IsAlliance(player))
++        {
++            SayLine(player, { NPC_GARRICK_PLAINS }, LINE_TORGOK_DEAD_1_A, 2s);
++            SayLine(player, { NPC_HENRY_PRISONER }, LINE_TORGOK_DEAD_2_A, 6s);
++            SayLine(player, { NPC_GARRICK_PLAINS }, LINE_TORGOK_DEAD_3_A, 11s);
++        }
++        else
++        {
++            SayLine(player, { NPC_SHUJA_PRISONER }, LINE_TORGOK_DEAD_1_H, 2s);
++            SayLine(player, { NPC_GRIMAXE_PLAINS }, LINE_TORGOK_DEAD_2_H, 6s);
++        }
++    }
++
++    void UpdateAI(uint32 diff) override
++    {
++        if (!UpdateVictim())
++            return;
++        events.Update(diff);
++        if (me->HasUnitState(UNIT_STATE_CASTING))
++            return;
++        if (events.ExecuteEvent() == EVENT_ABILITY_1)
++        {
++            DoCastVictim(SPELL_SHADOW_BOLT);
++            events.ScheduleEvent(EVENT_ABILITY_1, 6s, 9s);
++        }
++        DoMeleeAttackIfReady();
++    }
++};
++
++// ---- the bosses TrinityCore scripts little or not at all ----------------------------------------------------------
++
++struct ErBossAbility
++{
++    uint32 Spell;
++    Milliseconds First;
++    Milliseconds RepeatMin;
++    Milliseconds RepeatMax;
++    bool OnSelf;            // an area spell around the boss, not on its victim
++    int8 TextGroup;         // creature_text group said as it casts (-1: none)
++};
++
++struct ErBossInfo
++{
++    uint32 Entry;
++    ErBossAbility Abilities[2];
++};
++
++// stock NPC spells for retail's
++static ErBossInfo const Bosses[] =
++{
++    // Tunk (Darkmaul Citadel; TrinityCore's boss_tunk): Interrupting Shout -> Shield Bash, Seismic Slam -> Thunderclap,
++    // with his warnings (raid boss whispers)
++    { 157300, { { 72, 7s, 20s, 20s, false, 1 }, { 8078, 14s, 30s, 30s, true, 0 } } },
++    // Gor'groth (Darkmaul Citadel's end): the ritual's necromancer
++    { 156814, { { 695, 3s, 6s, 9s, false, -1 }, { 8078, 12s, 15s, 20s, true, -1 } } },
++    // Hrun the Exiled (Hrun's pit)
++    { 156900, { { 11976, 4s, 8s, 12s, false, -1 }, { 8078, 10s, 15s, 20s, true, -1 } } },
++    // Bloodbeak (the harpies' ritual)
++    { 153964, { { 695, 3s, 7s, 10s, false, -1 }, { 6253, 9s, 15s, 20s, false, -1 } } },
++};
++
++// Tunk, Gor'groth, Hrun the Exiled, Bloodbeak: a boss's two abilities on a timer (Bosses)
++struct npc_er_boss : public ScriptedAI
++{
++    npc_er_boss(Creature* creature) : ScriptedAI(creature) { }
++
++    ErBossInfo const* Info() const
++    {
++        for (ErBossInfo const& info : Bosses)
++            if (info.Entry == me->GetEntry())
++                return &info;
++        return nullptr;
++    }
++
++    void Reset() override { events.Reset(); }
++
++    void JustEngagedWith(Unit* /*who*/) override
++    {
++        if (ErBossInfo const* info = Info())
++            for (uint32 i = 0; i < 2; ++i)
++                if (info->Abilities[i].Spell)
++                    events.ScheduleEvent(i + 1, info->Abilities[i].First);
++    }
++
++    void UpdateAI(uint32 diff) override
++    {
++        if (!UpdateVictim())
++            return;
++        events.Update(diff);
++        if (me->HasUnitState(UNIT_STATE_CASTING))
++            return;
++        ErBossInfo const* info = Info();
++        if (uint32 eventId = events.ExecuteEvent(); info && eventId >= 1 && eventId <= 2)
++        {
++            ErBossAbility const& ability = info->Abilities[eventId - 1];
++            if (ability.TextGroup >= 0)
++                Talk(ability.TextGroup, me->GetVictim());
++            if (ability.OnSelf)
++                DoCastAOE(ability.Spell);
++            else
++                DoCastVictim(ability.Spell);
++            events.ScheduleEvent(eventId, ability.RepeatMin, ability.RepeatMax);
++        }
++        DoMeleeAttackIfReady();
++    }
++};
++
++// ---- the boars: Re-sizing the Situation, Ride of the Scientifically Enhanced Boar / The Re-Deather ----------------
++
++enum BoarData
++{
++    NPC_WANDERING_BOAR      = 156716,
++    NPC_WANDERING_BOAR2     = 164826,
++    CREDIT_RE_SIZED         = 156722,   // "Re-Sizer v9.0.1 tested on Wandering Boars"
++    NPC_GIANT_BOAR          = 156595,   // the ride's credit too
++    NPC_CHOPPY_BOOSTER_RIDE = 167142,   // the ride's credit too
++
++    // F-137's CUSTOM_SPELLS
++    SPELL_RIDE_BOAR         = 13700002, // mounted on the Giant Boar, trampling around
++    SPELL_RIDE_COPTER       = 13700003, // flying on the Choppy Booster, bombing around
++    SPELL_SLOW_FALL         = 130,
++    SPELL_CORPSE_EXPLOSION_VISUAL = 51270, // the Death Knight's exploded-corpse look, for the boar the Re-Sizer blows up
++
++    LINE_BOAR_HANG_ON_A     = 178754,   // "Something's happening to the boar! Hang on, $n!"
++    LINE_BOAR_DONE_A        = 187052,   // "We've dealt with the undead. Now let's finish off that necromancer..."
++    LINE_COPTER_EXPLODE_H   = 196348,   // "... Looks like that rig is about to... explode."
++};
++
++static Position const GiantBoarPen = { 116.146f, -2430.48f, 90.508415f, 0.785398f };
++
++// 13700001 - Re-Sizer v9.0.1 (F-137's custom spell, the Re-Sizers' use): each use on a Wandering Boar credits a test;
++// the player's first boar shrinks, the second explodes, the third grows huge and trots off to the camp's pen (retail's
++// re-sizing; the boars respawn later)
++class spell_er_re_sizer : public SpellScript
++{
++    PrepareSpellScript(spell_er_re_sizer);
++
++    SpellCastResult CheckCast()
++    {
++        Unit* target = GetExplTargetUnit();
++        Creature* boar = target ? target->ToCreature() : nullptr;
++        if (!boar || !boar->IsAlive() || boar->GetReactState() == REACT_PASSIVE ||  // passive: already tested
++            (boar->GetEntry() != NPC_WANDERING_BOAR && boar->GetEntry() != NPC_WANDERING_BOAR2))
++            return SPELL_FAILED_BAD_TARGETS;
++        return SPELL_CAST_OK;
++    }
++
++    void HandleDummy(SpellEffIndex /*effIndex*/)
++    {
++        Creature* boar = GetHitCreature();
++        Player* player = GetCaster() ? GetCaster()->ToPlayer() : nullptr;
++        if (!boar || !player)
++            return;
++        // retail's three tests: the first boar shrinks, the second explodes, the third grows and trots to the pen
++        uint32 tests = player->GetReqKillOrCastCurrentCount(IsAlliance(player) ? QUEST_RESIZING_A : QUEST_RESIZING_H,
++            CREDIT_RE_SIZED);
++        player->KilledMonsterCredit(CREDIT_RE_SIZED);
++        boar->CombatStop(true);
++        boar->SetFaction(FACTION_FRIENDLY);
++        boar->SetReactState(REACT_PASSIVE);
++        boar->GetMotionMaster()->Clear();
++        if (tests == 1)
++        {
++            boar->KillSelf();
++            player->CastSpell(boar, SPELL_CORPSE_EXPLOSION_VISUAL, true);
++            boar->DespawnOrUnsummon(3s, 60s);
++            return;
++        }
++        boar->SetObjectScale(tests == 0 ? 0.4f : 2.5f);
++        if (tests == 0)
++            boar->GetMotionMaster()->MoveRandom(10.0f);
++        else
++            boar->GetMotionMaster()->MovePoint(0, GiantBoarPen);
++        boar->DespawnOrUnsummon(8s, 60s);
++    }
++
++    void Register() override
++    {
++        OnCheckCast += SpellCheckCastFn(spell_er_re_sizer::CheckCast);
++        OnEffectHitTarget += SpellEffectFn(spell_er_re_sizer::HandleDummy, EFFECT_0, SPELL_EFFECT_DUMMY);
++    }
++};
++
++// 156595 - Giant Boar (Ride of the Scientifically Enhanced Boar), 167142 - Choppy Booster Mk. 5 (The Re-Deather):
++// retail's vehicles. Talking to one credits the ride and mounts the player on it for two minutes (F-137's custom
++// aura: the copter flies), trampling (the boar) or bombing (the copter) everything around them every 1.5 seconds:
++// the skeleton army falls as they ride through it
++struct npc_er_ride : public ScriptedAI
++{
++    npc_er_ride(Creature* creature) : ScriptedAI(creature) { }
++
++    void sGossipHello(Player* player) override
++    {
++        CloseGossipMenuFor(player);
++        bool boar = me->GetEntry() == NPC_GIANT_BOAR;
++        uint32 quest = boar ? QUEST_BOAR_RIDE_A : QUEST_RE_DEATHER_H;
++        uint32 spell = boar ? SPELL_RIDE_BOAR : SPELL_RIDE_COPTER;
++        if (player->GetQuestStatus(quest) != QUEST_STATUS_INCOMPLETE || player->HasAura(spell))
++            return;
++        // the ride's credit comes when it ends (spell_er_ride): the army only shows until the ride objective is done
++        player->CastSpell(player, spell, true);
++        if (boar)
++        {
++            SayLine(player, { NPC_GARRICK_PLAINS }, LINE_BOAR_HANG_ON_A, 3s, true);
++            SayLine(player, { NPC_GARRICK_PLAINS }, LINE_BOAR_DONE_A, 110s, true);
++        }
++        else
++            SayLine(player, { NPC_CORK_PLAINS }, LINE_COPTER_EXPLODE_H, 105s, true);
++    }
++};
++
++// 13700002 - Giant Boar, 13700003 - Choppy Booster Mk. 5 (F-137's custom ride auras): the ride objective is credited
++// when the ride ends, as on retail, where the undead army stays until then and Torgok shows after; the copter's ride
++// ends wherever the rider is, so they float down instead of falling (Slow Fall)
++class spell_er_ride : public AuraScript
++{
++    PrepareAuraScript(spell_er_ride);
++
++    void HandleRemove(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
++    {
++        Player* player = GetTarget() ? GetTarget()->ToPlayer() : nullptr;
++        if (!player)
++            return;
++        bool boar = GetId() == SPELL_RIDE_BOAR;
++        player->KilledMonsterCredit(boar ? NPC_GIANT_BOAR : NPC_CHOPPY_BOOSTER_RIDE);
++        if (!boar)
++            player->CastSpell(player, SPELL_SLOW_FALL, true);
++    }
++
++    void Register() override
++    {
++        AfterEffectRemove += AuraEffectRemoveFn(spell_er_ride::HandleRemove, EFFECT_0, SPELL_AURA_ANY,
++            AURA_EFFECT_HANDLE_REAL);
++    }
++};
++
++void AddSC_exiles_reach()
++{
++    new ExilesReachQuestScript();
++    RegisterCreatureAI(npc_er_ship_sparring);
++    RegisterCreatureAI(npc_er_beach_survivor);
++    RegisterCreatureAI(npc_er_follower);
++    RegisterCreatureAI(npc_er_combat_trainer);
++    RegisterCreatureAI(npc_er_quilboar);
++    RegisterCreatureAI(npc_er_ogre_overseer);
++    RegisterCreatureAI(npc_er_geolord);
++    RegisterCreatureAI(npc_er_briarpatch_prisoner);
++    RegisterCreatureAI(npc_er_scout_copter);
++    RegisterCreatureAI(npc_er_torgok);
++    RegisterCreatureAI(npc_er_boss);
++    RegisterCreatureAI(npc_er_ride);
++    RegisterSpellScript(spell_er_re_sizer);
++    RegisterSpellScript(spell_er_ride);
++}
+diff --git a/src/server/scripts/Custom/exiles_reach_start.cpp b/src/server/scripts/Custom/exiles_reach_start.cpp
+new file mode 100644
+index 000000000..57e7b9a9b
+--- /dev/null
++++ b/src/server/scripts/Custom/exiles_reach_start.cpp
+@@ -0,0 +1,120 @@
++/*
++ * Custom: F-137 Exile's Reach start.
++ *
++ * F-137 moves the start (playercreateinfo) of the races whose player_race_template row has exiles_reach = 1 (most
++ * custom races; stock races and those that fit a stock or their own start keep it) to the island's beach. With
++ * ExilesReachStartZone.Enable on, those new characters (not Death Knights, not those the Wandering Isle start takes)
++ * start instead aboard their faction's ship sailing to the island, as retail's new player experience does: the
++ * Alliance Ship (transport 13701) or the Horde Transport (13702), on retail's deck spot. The ships are F-137's
++ * continent transports on map 2175; the character row is saved before this hook runs, so it gets the transport and
++ * the deck offset written directly, and the first login puts the character aboard the way it restores anyone who
++ * logged out on a transport (Player::LoadFromDB). With the ship missing (EnableContinentTransport off) the character
++ * starts on the beach.
++ *
++ * The way off the island, as retail: Kalecgos, freed at the end of Darkmaul Citadel, credits "Speak with Kalecgos to
++ * leave" and takes the player out to the citadel's gate; there Lady Jaina Proudmoore / Thrall give An End to
++ * Beginnings, and talking to Kalecgos at the gate credits it and sends the player to their capital, bound there (as
++ * the Wandering Isle's finale does), where Captain Garrick / Warlord Breka Grimaxe end it (F-137 spawns them).
++ */
++
++#include "AreaDefines.h"
++#include "CreatureScript.h"
++#include "DatabaseEnv.h"
++#include "ObjectMgr.h"
++#include "Player.h"
++#include "PlayerScript.h"
++#include "ScriptedGossip.h"
++#include "World.h"
++
++enum ExilesReachStart
++{
++    MAP_EXILES_REACH            = 2175,
++    TRANSPORT_ALLIANCE_SHIP     = 13701,
++    TRANSPORT_HORDE_SHIP        = 13702,
++    QUEST_SANDY_FIST            = 29406,    // F-134: only the races starting on the Wandering Isle may take it
++    CREDIT_LEAVE_ALLIANCE       = 161350,   // "Speak with Kalecgos to leave Darkmaul Citadel"
++    CREDIT_LEAVE_HORDE          = 167663,
++    CREDIT_TRAVEL               = 244389,   // "Speak to Kalecgos to travel ..." (An End to Beginnings)
++    QUEST_END_TO_BEGINNINGS_ALLIANCE    = 55991,
++    QUEST_END_TO_BEGINNINGS_HORDE       = 59985,
++};
++
++// TrinityCore's world_safe_locs 100097: outside the citadel's gate
++static WorldLocation const DarkmaulGate(MAP_EXILES_REACH, 721.7f, -1838.4f, 186.5f, 4.3266f);
++
++// retail's playercreateinfo deck spots (TrinityCore: transport guids 29 and 30), relative to the ship
++static Position const AllianceDeck = { 11.1301f, -0.417182f, 5.18741f, 3.14843f };
++static Position const HordeDeck = { -10.7291f, -7.14635f, 8.73113f, 1.56321f };
++
++class ExilesReachStartPlayerScript : public PlayerScript
++{
++public:
++    ExilesReachStartPlayerScript() : PlayerScript("ExilesReachStartPlayerScript", { PLAYERHOOK_ON_CREATE }) { }
++
++    void OnPlayerCreate(Player* player) override
++    {
++        if (!sWorld->getBoolConfig(CONFIG_EXILES_REACH_START_ZONE) || player->getClass() == CLASS_DEATH_KNIGHT ||
++            player->GetMapId() != MAP_EXILES_REACH)
++            return;
++        // the Wandering Isle start moves them on their first login
++        Quest const* wanderingIsle = sObjectMgr->GetQuestTemplate(QUEST_SANDY_FIST);
++        if (sWorld->getBoolConfig(CONFIG_WANDERING_ISLE_START_ZONE) && wanderingIsle &&
++            player->SatisfyQuestRace(wanderingIsle, false))
++            return;
++
++        bool alliance = player->GetTeamId(true) == TEAM_ALLIANCE;
++        Position const& deck = alliance ? AllianceDeck : HordeDeck;
++        CharacterDatabase.Execute("UPDATE characters SET transguid = {}, trans_x = {}, trans_y = {}, trans_z = {}, "
++            "trans_o = {} WHERE guid = {}", uint32(alliance ? TRANSPORT_ALLIANCE_SHIP : TRANSPORT_HORDE_SHIP),
++            deck.GetPositionX(), deck.GetPositionY(), deck.GetPositionZ(), deck.GetOrientation(),
++            player->GetGUID().GetCounter());
++    }
++};
++
++// 156501 - Kalecgos, freed at the end of Darkmaul Citadel
++class npc_darkmaul_kalecgos : public CreatureScript
++{
++public:
++    npc_darkmaul_kalecgos() : CreatureScript("npc_darkmaul_kalecgos") { }
++
++    bool OnGossipHello(Player* player, Creature* /*creature*/) override
++    {
++        CloseGossipMenuFor(player);
++        player->KilledMonsterCredit(CREDIT_LEAVE_ALLIANCE);
++        player->KilledMonsterCredit(CREDIT_LEAVE_HORDE);
++        player->TeleportTo(DarkmaulGate);
++        return true;
++    }
++};
++
++// 244389 - Kalecgos, at Darkmaul Citadel's gate: the flight off the island
++class npc_exiles_reach_kalecgos : public CreatureScript
++{
++public:
++    npc_exiles_reach_kalecgos() : CreatureScript("npc_exiles_reach_kalecgos") { }
++
++    bool OnGossipHello(Player* player, Creature* /*creature*/) override
++    {
++        // only on An End to Beginnings (Alliance / Horde): anyone else gets his ordinary greeting
++        if (player->GetQuestStatus(QUEST_END_TO_BEGINNINGS_ALLIANCE) != QUEST_STATUS_INCOMPLETE &&
++            player->GetQuestStatus(QUEST_END_TO_BEGINNINGS_HORDE) != QUEST_STATUS_INCOMPLETE)
++            return false;
++        CloseGossipMenuFor(player);
++        player->KilledMonsterCredit(CREDIT_TRAVEL);
++
++        bool alliance = player->GetTeamId() == TEAM_ALLIANCE;
++        WorldLocation home = alliance
++            ? WorldLocation(MAP_EASTERN_KINGDOMS, -8833.38f, 628.63f, 94.01f, 1.07f)     // Stormwind, Trade District
++            : WorldLocation(MAP_KALIMDOR, 1633.75f, -4439.39f, 15.43f, 0.0f);          // Orgrimmar, Valley of Strength
++        player->SetHomebind(home, alliance ? AREA_STORMWIND_CITY : AREA_ORGRIMMAR);
++        player->TeleportTo(home);
++        return true;
++    }
++};
++
++void AddSC_exiles_reach_start()
++{
++    new ExilesReachStartPlayerScript();
++    new npc_darkmaul_kalecgos();
++    new npc_exiles_reach_kalecgos();
++}

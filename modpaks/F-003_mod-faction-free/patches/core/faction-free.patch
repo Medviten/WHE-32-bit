@@ -1,8 +1,8 @@
 diff --git a/src/server/apps/worldserver/worldserver.conf.dist b/src/server/apps/worldserver/worldserver.conf.dist
-index 17d37c6e7..93ebdb973 100644
+index 635835fe7..44f369640 100644
 --- a/src/server/apps/worldserver/worldserver.conf.dist
 +++ b/src/server/apps/worldserver/worldserver.conf.dist
-@@ -4578,6 +4578,35 @@ AllowTwoSide.Interaction.Arena = 0
+@@ -4581,6 +4581,57 @@ AllowTwoSide.Interaction.Arena = 0
  
  AllowTwoSide.Interaction.Auction = 0
  
@@ -35,14 +35,36 @@ index 17d37c6e7..93ebdb973 100644
 +
 +AllowTwoSide.KillReputation = 1
 +
++#
++#    AllowTwoSide.TeamWar
++#        Description: Faction Free: war is declared on a whole team. "At War" on any Alliance (or
++#                     Horde) reputation faction sets it for all of them, and it is honoured both
++#                     ways: the player can attack that team's creatures and they attack the player.
++#                     Factions of neither team (Booty Bay, Argent Dawn, ...) keep stock behaviour.
++#                     Read at startup.
++#        Default:     1 - (Enabled)
++#                     0 - (Disabled, stock behaviour)
++
++AllowTwoSide.TeamWar = 1
++
++#
++#    AllowTwoSide.TeamWarDefault
++#        Description: Faction Free, with AllowTwoSide.TeamWar: new characters start at war with the
++#                     other team (they can make peace with the "At War" checkbox). Characters that
++#                     exist already keep their state.
++#        Default:     1 - (Enabled)
++#                     0 - (Disabled)
++
++AllowTwoSide.TeamWarDefault = 1
++
  #
  #    TalentsInspecting
  #        Description: Allow inspecting characters from the opposing faction.
 diff --git a/src/server/game/Entities/Player/Player.cpp b/src/server/game/Entities/Player/Player.cpp
-index ed73bb109..955c59610 100644
+index f13c92525..a74da5c62 100644
 --- a/src/server/game/Entities/Player/Player.cpp
 +++ b/src/server/game/Entities/Player/Player.cpp
-@@ -6152,7 +6152,11 @@ void Player::RewardReputation(Unit* victim)
+@@ -6199,7 +6199,11 @@ void Player::RewardReputation(Unit* victim)
  
      TeamId teamId = GetTeamId(true); // Always check player original reputation when rewarding
  
@@ -55,7 +77,7 @@ index ed73bb109..955c59610 100644
      {
          float donerep1 = CalculateReputationGain(REPUTATION_SOURCE_KILL, victim->GetLevel(), static_cast<float>(Rep->RepValue1), ChampioningFaction ? ChampioningFaction : Rep->RepFaction1);
          sScriptMgr->OnPlayerGiveReputation(this, Rep->RepFaction1, donerep1, REPUTATION_SOURCE_KILL);
-@@ -6164,7 +6168,7 @@ void Player::RewardReputation(Unit* victim)
+@@ -6211,7 +6215,7 @@ void Player::RewardReputation(Unit* victim)
          }
      }
  
@@ -64,7 +86,7 @@ index ed73bb109..955c59610 100644
      {
          float donerep2 = CalculateReputationGain(REPUTATION_SOURCE_KILL, victim->GetLevel(), static_cast<float>(Rep->RepValue2), ChampioningFaction ? ChampioningFaction : Rep->RepFaction2);
          sScriptMgr->OnPlayerGiveReputation(this, Rep->RepFaction2, donerep2, REPUTATION_SOURCE_KILL);
-@@ -6247,7 +6251,8 @@ void Player::RewardReputation(Quest const* quest)
+@@ -6294,7 +6298,8 @@ void Player::RewardReputation(Quest const* quest)
          if (!factionEntry)
              continue;
  
@@ -75,10 +97,10 @@ index ed73bb109..955c59610 100644
          {
              bool hostile = (GetTeamId() == TEAM_ALLIANCE) ? templateEntry->IsHostileToAlliancePlayers()
 diff --git a/src/server/game/Entities/Player/PlayerUpdates.cpp b/src/server/game/Entities/Player/PlayerUpdates.cpp
-index 481a18266..6571e3d50 100644
+index a0529ad54..55b0f5008 100644
 --- a/src/server/game/Entities/Player/PlayerUpdates.cpp
 +++ b/src/server/game/Entities/Player/PlayerUpdates.cpp
-@@ -1321,13 +1321,16 @@ void Player::UpdateZone(uint32 newZone, uint32 newArea, bool force)
+@@ -1327,13 +1327,16 @@ void Player::UpdateZone(uint32 newZone, uint32 newArea, bool force)
      // in PvE, only opposition team capital
      switch (zone->team)
      {
@@ -96,7 +118,7 @@ index 481a18266..6571e3d50 100644
              (sWorld->IsPvPRealm() || zone->flags & AREA_FLAG_CAPITAL);
          break;
 diff --git a/src/server/game/World/WorldConfig.cpp b/src/server/game/World/WorldConfig.cpp
-index fc8e7c93b..ab0d8ca06 100644
+index a39e23b37..e64a2277f 100644
 --- a/src/server/game/World/WorldConfig.cpp
 +++ b/src/server/game/World/WorldConfig.cpp
 @@ -210,6 +210,9 @@ void WorldConfig::BuildConfigCache()
@@ -123,3 +145,218 @@ index 4b6bf0075..efbf54a88 100644
      CONFIG_ALL_TAXI_PATHS,
      CONFIG_TAXI_FLIGHT_SPEED,
      CONFIG_INSTANCE_IGNORE_LEVEL,
+diff --git a/src/server/game/Entities/Unit/Unit.cpp b/src/server/game/Entities/Unit/Unit.cpp
+index d52175d82..74e524492 100644
+--- a/src/server/game/Entities/Unit/Unit.cpp
++++ b/src/server/game/Entities/Unit/Unit.cpp
+@@ -37,6 +37,7 @@
+ #include "DisableMgr.h"
+ #include "DynamicVisibility.h"
+ #include "Errors.h"
++#include "FactionFree.h"
+ #include "GameObjectAI.h"
+ #include "GameTime.h"
+ #include "GridNotifiersImpl.h"
+@@ -6999,9 +7000,19 @@ ReputationRank Unit::GetFactionReactionTo(FactionTemplateEntry const* factionTem
+ 
+     // xinef: check forced reputation for self also
+     if (Player const* selfPlayerOwner = GetAffectingPlayer())
++    {
+         if (ReputationRank const* repRank = selfPlayerOwner->GetReputationMgr().GetForcedRankIfAny(target->GetFactionTemplateEntry()))
+             return *repRank;
+ 
++        // Custom: WHE F-003 team war: a player at war with a team's faction can attack its creatures (stock only
++        // compares the faction templates here, which Faction Free makes friendly to both teams)
++        if (FactionFree::TeamWar() && !target->GetAffectingPlayer())
++            if (FactionEntry const* targetFactionEntry = sFactionStore.LookupEntry(targetFactionTemplateEntry->faction))
++                if (targetFactionEntry->CanHaveReputation() && FactionFree::TeamOf(targetFactionEntry->ID) != TEAM_NEUTRAL &&
++                    selfPlayerOwner->GetReputationMgr().IsAtWar(targetFactionEntry))
++                    return REP_HOSTILE;
++    }
++
+     if (Player const* targetPlayerOwner = target->GetAffectingPlayer())
+     {
+         // check contested flags
+@@ -7019,7 +7030,12 @@ ReputationRank Unit::GetFactionReactionTo(FactionTemplateEntry const* factionTem
+                     // CvP case - check reputation, don't allow state higher than neutral when at war
+                     ReputationRank repRank = targetPlayerOwner->GetReputationMgr().GetRank(factionEntry);
+                     if (targetPlayerOwner->GetReputationMgr().IsAtWar(factionEntry))
++                    {
++                        // Custom: WHE F-003 team war: a team's creatures attack the players at war with it
++                        if (FactionFree::TeamWar() && FactionFree::TeamOf(factionEntry->ID) != TEAM_NEUTRAL)
++                            return REP_HOSTILE;
+                         repRank = std::min(REP_NEUTRAL, repRank);
++                    }
+                     return repRank;
+                 }
+             }
+diff --git a/src/server/game/Reputation/FactionFree.h b/src/server/game/Reputation/FactionFree.h
+new file mode 100644
+index 000000000..f6a94c2e0
+--- /dev/null
++++ b/src/server/game/Reputation/FactionFree.h
+@@ -0,0 +1,73 @@
++/*
++ * This file is part of the AzerothCore Project. See AUTHORS file for Copyright information
++ *
++ * This program is free software; you can redistribute it and/or modify it
++ * under the terms of the GNU Affero General Public License as published by the
++ * Free Software Foundation; either version 3 of the License, or (at your
++ * option) any later version.
++ *
++ * This program is distributed in the hope that it will be useful, but WITHOUT
++ * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
++ * FOR A PARTICULAR PURPOSE. See the GNU Affero General Public License for
++ * more details.
++ *
++ * You should have received a copy of the GNU General Public License along
++ * with this program. If not, see <http://www.gnu.org/licenses/>.
++ */
++
++#ifndef _FACTION_FREE_H
++#define _FACTION_FREE_H
++
++// WHE F-003 (Faction Free), AllowTwoSide.TeamWar: war is declared on a whole team, not one faction. Ticking "At War"
++// on any Alliance (or Horde) reputation faction sets it for every faction of that team, the server honours it both
++// ways (the player can attack those NPCs, they attack the player), and new characters start at war with the other
++// team (AllowTwoSide.TeamWarDefault). A header of its own so that ReputationMgr.h, which most of the core includes,
++// stays unchanged.
++
++#include "Config.h"
++#include "DBCStores.h"
++#include "SharedDefines.h"
++#include <unordered_map>
++
++namespace FactionFree
++{
++    // Read once: the reaction checks that ask run all the time
++    inline bool TeamWar()
++    {
++        static bool const enabled = sConfigMgr->GetOption<bool>("AllowTwoSide.TeamWar", false, false);
++        return enabled;
++    }
++
++    inline bool TeamWarDefault()
++    {
++        return sConfigMgr->GetOption<bool>("AllowTwoSide.TeamWarDefault", false, false);
++    }
++
++    // The team of a reputation faction: the team whose group its faction templates belong to (Stormwind, Honor Hold,
++    // Valiance Expedition, ... are Alliance), or TEAM_NEUTRAL (Booty Bay, Argent Dawn, ...). Faction Free changes the
++    // templates' friend and enemy groups, not their own group.
++    inline TeamId TeamOf(uint32 factionId)
++    {
++        static std::unordered_map<uint32, TeamId> const teams = []
++        {
++            std::unordered_map<uint32, uint32> groups;
++            for (FactionTemplateEntry const* entry : sFactionTemplateStore)
++                groups[entry->faction] |= entry->ourMask;
++
++            std::unordered_map<uint32, TeamId> result;
++            for (auto const& [faction, group] : groups)
++            {
++                bool alliance = (group & FACTION_MASK_ALLIANCE) != 0;
++                bool horde = (group & FACTION_MASK_HORDE) != 0;
++                if (alliance != horde)
++                    result[faction] = alliance ? TEAM_ALLIANCE : TEAM_HORDE;
++            }
++            return result;
++        }();
++
++        auto itr = teams.find(factionId);
++        return itr != teams.end() ? itr->second : TEAM_NEUTRAL;
++    }
++}
++
++#endif
+diff --git a/src/server/game/Reputation/ReputationMgr.cpp b/src/server/game/Reputation/ReputationMgr.cpp
+index 0452720ae..8ae0b3fb1 100644
+--- a/src/server/game/Reputation/ReputationMgr.cpp
++++ b/src/server/game/Reputation/ReputationMgr.cpp
+@@ -18,6 +18,7 @@
+ #include "ReputationMgr.h"
+ #include "DBCStores.h"
+ #include "DatabaseEnv.h"
++#include "FactionFree.h"
+ #include "ObjectMgr.h"
+ #include "Player.h"
+ #include "ScriptMgr.h"
+@@ -506,6 +507,32 @@ void ReputationMgr::SetVisible(FactionState* faction)
+     SendVisible(faction);
+ }
+ 
++// Custom: WHE F-003 (Faction Free) team war: sets the at-war flag of every reputation faction of a team, past the
++// peace lock of the player's own race and capital factions, and (when send) tells the client each change.
++static void SetTeamAtWar(FactionStateList& factions, Player* player, TeamId team, bool atWar, bool send)
++{
++    for (auto& [repListID, state] : factions)
++    {
++        if (FactionFree::TeamOf(state.ID) != team || ((state.Flags & FACTION_FLAG_AT_WAR) != 0) == atWar)
++            continue;
++
++        if (atWar)
++            state.Flags |= FACTION_FLAG_AT_WAR;
++        else
++            state.Flags &= ~FACTION_FLAG_AT_WAR;
++
++        state.needSave = true;
++
++        if (send)
++        {
++            WorldPacket data(SMSG_SET_FACTION_ATWAR, 4 + 1);
++            data << uint32(repListID);
++            data << uint8(state.Flags);
++            player->SendDirectMessage(&data);
++        }
++    }
++}
++
+ void ReputationMgr::SetAtWar(RepListID repListID, bool on)
+ {
+     FactionStateList::iterator itr = _factions.find(repListID);
+@@ -516,6 +543,17 @@ void ReputationMgr::SetAtWar(RepListID repListID, bool on)
+     if (itr->second.Flags & (FACTION_FLAG_INVISIBLE_FORCED | FACTION_FLAG_HIDDEN))
+         return;
+ 
++    // Custom: WHE F-003 team war: "At War" on any faction of a team is war with the whole team
++    if (FactionFree::TeamWar())
++    {
++        TeamId team = FactionFree::TeamOf(itr->second.ID);
++        if (team != TEAM_NEUTRAL)
++        {
++            SetTeamAtWar(_factions, _player, team, on, true);
++            return;
++        }
++    }
++
+     SetAtWar(&itr->second, on);
+ }
+ 
+@@ -628,6 +666,27 @@ void ReputationMgr::LoadFromDB(PreparedQueryResult result)
+             }
+         } while (result->NextRow());
+     }
++
++    // Custom: WHE F-003 team war. A new character (no saved reputation yet) starts at war with the other team
++    // (AllowTwoSide.TeamWarDefault). Otherwise a team is at war when one of its visible factions is by choice: the
++    // loading above drops the saved flag on peace-locked and hidden friendly factions.
++    if (FactionFree::TeamWar())
++    {
++        for (TeamId team : { TEAM_ALLIANCE, TEAM_HORDE })
++        {
++            bool atWar = false;
++            if (!result)
++                atWar = FactionFree::TeamWarDefault() && team != _player->GetTeamId(true);
++            else
++                for (auto const& [repListID, state] : _factions)
++                    if (FactionFree::TeamOf(state.ID) == team && (state.Flags & FACTION_FLAG_VISIBLE) &&
++                        (state.Flags & FACTION_FLAG_AT_WAR) && GetRank(sFactionStore.LookupEntry(state.ID)) > REP_HOSTILE)
++                        atWar = true;       // (Hated or Hostile forces war with that one faction, not the team)
++
++            if (atWar)
++                SetTeamAtWar(_factions, _player, team, true, false);
++        }
++    }
+ }
+ 
+ void ReputationMgr::SaveToDB(CharacterDatabaseTransaction trans)

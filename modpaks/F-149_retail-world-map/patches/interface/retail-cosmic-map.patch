@@ -1,0 +1,276 @@
+diff -ru a/Interface/FrameXML/WorldMapFrame.lua b/Interface/FrameXML/WorldMapFrame.lua
+--- a/Interface/FrameXML/WorldMapFrame.lua	2026-12-11 14:46:16.283374100 +0100
++++ b/Interface/FrameXML/WorldMapFrame.lua	2026-12-11 14:50:19.232901200 +0100
+@@ -9,6 +9,61 @@
+ WORLDMAP_WORLD_ID = 0;
+ WORLDMAP_OUTLAND_ID = 3;
+ WORLDMAP_WINTERGRASP_ID = 502;
++-- F-149: Draenor, a continent on the Cosmic map as Outland; found by its map name, since its index depends on which
++-- continents the realm has
++WORLDMAP_DRAENOR_NAME = "Draenor";
++-- F-149: retail's Argus: a button on the Broken Isles map, and its zones buttons on its planet map (not to scale, so no
++-- .zmp clicks them); zooming out of it goes back to the Broken Isles. Found by map name, as Draenor
++WORLDMAP_ARGUS_NAME = "Argus";
++WORLDMAP_BROKEN_ISLES_NAME = "Broken Isles";
++WORLDMAP_ARGUS_ZONES = { ArgusKrokuunButton = "Krokuun", ArgusEredathButton = "Eredath", ArgusAntoranWastesButton = "Antoran Wastes" };
++
++function WorldMapFrame_GetContinentIndex(name)
++	local continents = {GetMapContinents()};
++	for i = 1, #continents do
++		if ( continents[i] == name ) then
++			return i;
++		end
++	end
++end
++
++-- F-149: the Argus buttons, shown on the Broken Isles' and Argus' continent maps
++function WorldMapFrame_UpdateArgusButtons()
++	local argus = WorldMapFrame_GetContinentIndex(WORLDMAP_ARGUS_NAME);
++	local continent = argus and GetCurrentMapZone() == 0 and GetCurrentMapContinent();
++	if ( continent and continent == WorldMapFrame_GetContinentIndex(WORLDMAP_BROKEN_ISLES_NAME) ) then
++		ArgusButton:Show();
++	else
++		ArgusButton:Hide();
++	end
++	for button in pairs(WORLDMAP_ARGUS_ZONES) do
++		if ( continent == argus ) then
++			_G[button]:Show();
++		else
++			_G[button]:Hide();
++		end
++	end
++end
++
++function WorldMapArgusButton_OnClick(self, button)
++	if ( button == "RightButton" ) then
++		WorldMapZoomOutButton_OnClick();
++		return;
++	end
++	local argus = WorldMapFrame_GetContinentIndex(WORLDMAP_ARGUS_NAME);
++	local zone = WORLDMAP_ARGUS_ZONES[self:GetName()];
++	if ( not zone ) then
++		SetMapZoom(argus);
++		return;
++	end
++	local zones = {GetMapZones(argus)};
++	for i = 1, #zones do
++		if ( zones[i] == zone ) then
++			SetMapZoom(argus, i);
++			return;
++		end
++	end
++end
+ 
+ QUESTFRAME_MINHEIGHT = 34;
+ QUESTFRAME_PADDING = 19;
+@@ -237,16 +292,22 @@
+ 			mapFileName = "Cosmic";
+ 			OutlandButton:Show();
+ 			AzerothButton:Show();
++			if ( WorldMapFrame_GetContinentIndex(WORLDMAP_DRAENOR_NAME) ) then
++				DraenorButton:Show();
++			end
+ 		else
+ 			-- Temporary Hack (Temporary meaning 2 yrs, haha)
+ 			mapFileName = "World";
+ 			OutlandButton:Hide();
+ 			AzerothButton:Hide();
++			DraenorButton:Hide();
+ 		end
+ 	else
+ 		OutlandButton:Hide();
+ 		AzerothButton:Hide();
++		DraenorButton:Hide();
+ 	end
++	WorldMapFrame_UpdateArgusButtons();
+ 
+ 	local texName;
+ 	local dungeonLevel = GetCurrentMapDungeonLevel();
+@@ -639,8 +700,10 @@
+ 		ZoomOut();
+ 	elseif ( GetCurrentMapContinent() == WORLDMAP_COSMIC_ID ) then
+ 		ZoomOut();
+-	elseif ( GetCurrentMapContinent() == WORLDMAP_OUTLAND_ID ) then
++	elseif ( GetCurrentMapContinent() == WORLDMAP_OUTLAND_ID or GetCurrentMapContinent() == WorldMapFrame_GetContinentIndex(WORLDMAP_DRAENOR_NAME) ) then
+ 		SetMapZoom(WORLDMAP_COSMIC_ID);
++	elseif ( GetCurrentMapContinent() == WorldMapFrame_GetContinentIndex(WORLDMAP_ARGUS_NAME) and WorldMapFrame_GetContinentIndex(WORLDMAP_BROKEN_ISLES_NAME) ) then
++		SetMapZoom(WorldMapFrame_GetContinentIndex(WORLDMAP_BROKEN_ISLES_NAME));
+ 	else
+ 		SetMapZoom(WORLDMAP_WORLD_ID);
+ 	end
+diff -ru a/Interface/FrameXML/WorldMapFrame.xml b/Interface/FrameXML/WorldMapFrame.xml
+--- a/Interface/FrameXML/WorldMapFrame.xml	2026-12-11 14:46:16.449945600 +0100
++++ b/Interface/FrameXML/WorldMapFrame.xml	2026-12-11 14:50:19.266042100 +0100
+@@ -839,59 +839,146 @@
+ 							</Layer>
+ 						</Layers>
+ 					</Frame>
++					<!-- F-149: retail's Cosmic map; the buttons are retail's UiMapLink rectangles (tools/models/retail_world_map.py prints them) -->
+ 					<Button name="OutlandButton" hidden="true">
+ 						<Size>
+-							<AbsDimension x="320" y="320"/>
++							<AbsDimension x="306" y="237"/>
+ 						</Size>
+ 						<Anchors>
+ 							<Anchor point="TOPLEFT">
+ 								<Offset>
+-									<AbsDimension x="115" y="-90"/>
++									<AbsDimension x="40" y="-377"/>
+ 								</Offset>
+ 							</Anchor>
+ 						</Anchors>
+ 						<Scripts>
+ 							<OnClick>
+-								SetMapZoom(3);
++								SetMapZoom(WORLDMAP_OUTLAND_ID);
+ 							</OnClick>
+ 						</Scripts>
+-						<HighlightTexture name="$parentHighlight" file="Interface\WorldMap\Cosmic\Cosmic-Outland-Highlight">
+-							<Size x="856" y="605"/>
+-							<Anchors>
+-								<Anchor point="CENTER">
+-									<Offset>
+-										<AbsDimension x="176" y="-87"/>
+-									</Offset>
+-								</Anchor>
+-							</Anchors>
+-						</HighlightTexture>
++						<HighlightTexture name="$parentHighlight" file="Interface\WorldMap\Cosmic\Cosmic-Outland-Highlight" setAllPoints="true" alphaMode="ADD"/>
+ 					</Button>
+ 					<Button name="AzerothButton" hidden="true">
+ 						<Size>
+-							<AbsDimension x="366" y="366"/>
++							<AbsDimension x="333" y="331"/>
+ 						</Size>
+ 						<Anchors>
+ 							<Anchor point="TOPLEFT">
+ 								<Offset>
+-									<AbsDimension x="593" y="-255"/>
++									<AbsDimension x="349" y="-167"/>
+ 								</Offset>
+ 							</Anchor>
+ 						</Anchors>
+ 						<Scripts>
+ 							<OnClick>
+-								SetMapZoom(0);
++								SetMapZoom(WORLDMAP_WORLD_ID);
+ 							</OnClick>
+ 						</Scripts>
+-						<HighlightTexture name="$parentHighlight" file="Interface\WorldMap\Cosmic\Cosmic-Azeroth-Highlight">
+-							<Size x="898" y="647"/>
+-							<Anchors>
+-								<Anchor point="CENTER">
+-									<Offset>
+-										<AbsDimension x="-224" y="104"/>
+-									</Offset>
+-								</Anchor>
+-							</Anchors>
+-						</HighlightTexture>
++						<HighlightTexture name="$parentHighlight" file="Interface\WorldMap\Cosmic\Cosmic-Azeroth-Highlight" setAllPoints="true" alphaMode="ADD"/>
++					</Button>
++					<Button name="DraenorButton" hidden="true">
++						<Size>
++							<AbsDimension x="298" y="251"/>
++						</Size>
++						<Anchors>
++							<Anchor point="TOPLEFT">
++								<Offset>
++									<AbsDimension x="686" y="-274"/>
++								</Offset>
++							</Anchor>
++						</Anchors>
++						<Scripts>
++							<OnClick>
++								SetMapZoom(WorldMapFrame_GetContinentIndex(WORLDMAP_DRAENOR_NAME));
++							</OnClick>
++						</Scripts>
++						<HighlightTexture name="$parentHighlight" file="Interface\WorldMap\Cosmic\Cosmic-Draenor-Highlight" setAllPoints="true" alphaMode="ADD"/>
++					</Button>
++					<!-- F-149: retail's Argus: its button on the Broken Isles map and its zones' on its planet map (UiMapLink
++					     rectangles and atlas highlights, tools/models/retail_world_map.py prints them) -->
++					<Button name="ArgusButton" hidden="true">
++						<Size>
++							<AbsDimension x="302" y="278"/>
++						</Size>
++						<Anchors>
++							<Anchor point="TOPLEFT">
++								<Offset>
++									<AbsDimension x="700" y="0"/>
++								</Offset>
++							</Anchor>
++						</Anchors>
++						<Scripts>
++							<OnLoad>
++								self:RegisterForClicks("LeftButtonUp", "RightButtonUp");
++							</OnLoad>
++							<OnClick>
++								WorldMapArgusButton_OnClick(self, button);
++							</OnClick>
++						</Scripts>
++						<HighlightTexture name="$parentHighlight" file="Interface\WorldMap\BrokenIsles\BrokenIsles-Argus-Highlight" setAllPoints="true" alphaMode="ADD"/>
++					</Button>
++					<Button name="ArgusKrokuunButton" hidden="true">
++						<Size>
++							<AbsDimension x="244" y="187"/>
++						</Size>
++						<Anchors>
++							<Anchor point="TOPLEFT">
++								<Offset>
++									<AbsDimension x="532" y="-353"/>
++								</Offset>
++							</Anchor>
++						</Anchors>
++						<Scripts>
++							<OnLoad>
++								self:RegisterForClicks("LeftButtonUp", "RightButtonUp");
++							</OnLoad>
++							<OnClick>
++								WorldMapArgusButton_OnClick(self, button);
++							</OnClick>
++						</Scripts>
++						<HighlightTexture name="$parentHighlight" file="Interface\WorldMap\Argus\Argus-Krokuun-Highlight" setAllPoints="true" alphaMode="ADD"/>
++					</Button>
++					<Button name="ArgusEredathButton" hidden="true">
++						<Size>
++							<AbsDimension x="216" y="211"/>
++						</Size>
++						<Anchors>
++							<Anchor point="TOPLEFT">
++								<Offset>
++									<AbsDimension x="515" y="-75"/>
++								</Offset>
++							</Anchor>
++						</Anchors>
++						<Scripts>
++							<OnLoad>
++								self:RegisterForClicks("LeftButtonUp", "RightButtonUp");
++							</OnLoad>
++							<OnClick>
++								WorldMapArgusButton_OnClick(self, button);
++							</OnClick>
++						</Scripts>
++						<HighlightTexture name="$parentHighlight" file="Interface\WorldMap\Argus\Argus-Eredath-Highlight" setAllPoints="true" alphaMode="ADD"/>
++					</Button>
++					<Button name="ArgusAntoranWastesButton" hidden="true">
++						<Size>
++							<AbsDimension x="240" y="231"/>
++						</Size>
++						<Anchors>
++							<Anchor point="TOPLEFT">
++								<Offset>
++									<AbsDimension x="205" y="-231"/>
++								</Offset>
++							</Anchor>
++						</Anchors>
++						<Scripts>
++							<OnLoad>
++								self:RegisterForClicks("LeftButtonUp", "RightButtonUp");
++							</OnLoad>
++							<OnClick>
++								WorldMapArgusButton_OnClick(self, button);
++							</OnClick>
++						</Scripts>
++						<HighlightTexture name="$parentHighlight" file="Interface\WorldMap\Argus\Argus-AntoranWastes-Highlight" setAllPoints="true" alphaMode="ADD"/>
+ 					</Button>
+ 				</Frames>
+ <!-- This animation blanks the wall display in Wintergrasp. Remove for now, revisit later.

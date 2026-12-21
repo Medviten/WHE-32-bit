@@ -1,0 +1,338 @@
+# package spell -> F-172 spell (English name)
+90962	131347	Glide
+90969	162243	Demon's Bite
+90972	162794	Chaos Strike
+91502	179057	Chaos Nova
+91503	185123	Throw Glaive
+90960	188499	Blade Dance
+91508	188501	Spectral Sight
+90967	191427	Metamorphosis
+90973	195072	Fel Rush
+90961	196055	Double Jump
+91507	196555	Netherwalk
+90965	198013	Eye Beam
+91504	198589	Blur
+91505	198793	Vengeful Retreat
+91500	211881	Fel Eruption
+91506	217832	Imprison
+90975	232893	Felblade
+91501	258860	Essence Break
+90980	258920	Immolation Aura
+90963	14999100	Demon Wings
+90964	14999101	Somersault
+90966	14999102	Eye Beam
+90968	14999103	Metamorphosis
+90970	14999104	Blade Respite
+90974	14999105	Fel Rush
+90976	14999106	The Hunt
+90977	14999107	The Hunt
+90978	14999108	Felblade
+90981	14999109	Immolation Aura
+91400	14999110	Demon's Bite
+91401	14999111	Demon's Bite
+91402	14999112	Demon's Bite
+91403	14999113	Demon's Bite
+91404	14999114	Demon's Bite
+91405	14999115	Demon's Bite
+91406	14999116	Demon's Bite
+91407	14999117	Demon's Bite
+91408	14999118	Demon's Bite
+91409	14999119	Demon's Bite
+91410	14999120	Demon's Bite
+91411	14999121	Chaos Strike
+91412	14999122	Chaos Strike
+91413	14999123	Chaos Strike
+91414	14999124	Chaos Strike
+91415	14999125	Chaos Strike
+91416	14999126	Chaos Strike
+91417	14999127	Chaos Strike
+91418	14999128	Chaos Strike
+91419	14999129	Chaos Strike
+91420	14999130	Chaos Strike
+91421	14999131	Felblade
+91422	14999132	Felblade
+91423	14999133	Felblade
+91424	14999134	Felblade
+91425	14999135	Felblade
+91426	14999136	Felblade
+91427	14999137	Felblade
+91428	14999138	Blade Dance
+91429	14999139	Blade Dance
+91430	14999140	Blade Dance
+91431	14999141	Blade Dance
+91432	14999142	Blade Dance
+91433	14999143	Blade Dance
+91434	14999144	Blade Dance
+91435	14999145	Blade Dance
+91436	14999146	Fel Rush
+91437	14999147	Fel Rush
+91438	14999148	Fel Rush
+91439	14999149	Fel Rush
+91440	14999150	Fel Rush
+91441	14999151	Fel Rush
+91442	14999152	Fel Rush
+91443	14999153	Fel Rush
+91444	14999154	Eye Beam
+91445	14999155	Eye Beam
+91446	14999156	Eye Beam
+91447	14999157	Eye Beam
+91448	14999158	Eye Beam
+91449	14999159	Eye Beam
+91450	14999160	Eye Beam
+91451	14999161	Eye Beam
+91452	14999162	Eye Beam
+91453	14999163	Eye Beam
+91454	14999164	Eye Beam
+91455	14999165	Eye Beam
+91509	14999166	Spectral Sight
+91510	14999167	Demon Hunter
+91511	14999168	Chaos Strike
+91512	14999169	Chaos Strike
+91513	14999170	Demon Hunter
+91514	14999171	Demon Hunter
+91530	14999172	Demonic Appetite
+91531	14999173	Soul Rending
+91532	14999174	Soul Rending
+91533	14999175	Burning Hatred
+91534	14999176	Burning Hatred
+91535	14999177	Burning Hatred
+91536	14999178	Furious Gaze
+91537	14999179	Furious Gaze
+91538	14999180	Furious Gaze
+91539	14999181	Demonic
+91540	14999182	Demonic
+91541	14999183	Demonic
+91542	14999184	True Demon
+91543	14999185	True Demon
+91544	14999186	True Demon
+91545	14999187	Fel Burn
+91546	14999188	Bleed
+91547	14999189	Bleed
+91548	14999190	Bleed
+91549	14999191	Combat Agility
+91550	14999192	Combat Agility
+91551	14999193	Combat Agility
+91552	14999194	Combat Agility
+91553	14999195	Combat Agility
+91554	14999196	Crippling Glaive
+91555	14999197	Crippling Glaive
+91556	14999198	Dancing Shadows
+91557	14999199	Dancing Shadows
+91558	14999200	Dancing Shadows
+91559	14999201	Relentless Onslaught
+91560	14999202	Relentless Onslaught
+91561	14999203	Fel Blade Dance
+91562	14999204	Opportunist
+91563	14999205	Opportunist
+91564	14999206	Opportunist
+91565	14999207	Prepared
+91566	14999208	Prepared
+91567	14999209	Prepared
+91568	14999210	Deadly Momentum
+91569	14999211	Deadly Momentum
+91570	14999212	Deadly Momentum
+91571	14999213	Momentum
+91572	14999214	Momentum
+91573	14999215	Shackles of Vengeance
+91574	14999216	Shackles of Vengeance
+91575	14999217	Shackles of Vengeance
+91576	14999218	Unbound Chaos
+91577	14999219	Unbound Chaos
+91578	14999220	Unbound Chaos
+91579	14999221	Desperate Instincts
+91580	14999222	Desperate Instincts
+91581	14999223	Fel-Infused Blades
+91582	14999224	Fel-Infused Blades
+91583	14999225	Fel-Infused Blades
+91584	14999226	Preemptive Strike
+91585	14999227	Preemptive Strike
+91586	14999228	Preemptive Strike
+91587	14999229	Predator's Instinct
+91588	14999230	Predator's Instinct
+91589	14999231	Predator's Instinct
+91590	14999232	Predator's Instinct
+91591	14999233	Predator's Instinct
+91592	14999234	Trail of Ruin
+91600	14999235	Illidari Precision
+91601	14999236	Illidari Precision
+91602	14999237	Illidari Precision
+91603	14999238	Illidari Precision
+91604	14999239	Illidari Precision
+91605	14999240	Sharp Fangs
+91606	14999241	Sharp Fangs
+91607	14999242	Sharp Fangs
+91608	14999243	Sharp Fangs
+91609	14999244	Sharp Fangs
+91610	14999245	Chaos Presence
+91611	14999246	Chaos Presence
+91612	14999247	Chaos Presence
+91613	14999248	Chaos Presence
+91614	14999249	Chaos Presence
+91615	14999250	Demonic Appetite
+91616	14999251	Demonic Appetite
+91617	14999252	Demonic Appetite
+91618	14999253	Chaos Barrage
+91619	14999254	Chaos Barrage
+91620	14999255	Chaos Barrage
+91621	14999256	Soul Rending
+91622	14999257	Soul Rending
+91623	14999258	Burning Hatred
+91624	14999259	Burning Hatred
+91625	14999260	Burning Hatred
+91626	14999261	Blind Fury
+91627	14999262	Blind Fury
+91628	14999263	Blind Fury
+91629	14999264	Furious Gaze
+91630	14999265	Furious Gaze
+91631	14999266	Furious Gaze
+91632	14999267	Demonic Ferocity
+91633	14999268	Demonic Ferocity
+91634	14999269	Demonic Ferocity
+91635	14999270	Demonic Ferocity
+91636	14999271	Demonic Ferocity
+91637	14999272	Inner Demon
+91638	14999273	Inner Demon
+91639	14999274	Inner Demon
+91640	14999275	Demonic
+91641	14999276	Demonic
+91642	14999277	Demonic
+91643	14999278	Chaos Cleave
+91644	14999279	Chaos Cleave
+91645	14999280	Chaos Cleave
+91646	14999281	Cycle of Hatred
+91647	14999282	Cycle of Hatred
+91648	14999283	Cycle of Hatred
+91649	14999284	Demon Slash
+91650	14999285	Demon Slash
+91651	14999286	Demon Slash
+91652	14999287	Master of Chaos
+91653	14999288	Master of Chaos
+91654	14999289	Master of Chaos
+91655	14999290	Master of Chaos
+91656	14999291	Master of Chaos
+91657	14999292	True Demon
+91658	14999293	Dual Wield Specialization
+91659	14999294	Dual Wield Specialization
+91660	14999295	Dual Wield Specialization
+91661	14999296	Dual Wield Specialization
+91662	14999297	Dual Wield Specialization
+91663	14999298	Glaive Tempest
+91664	14999299	Glaive Tempest
+91665	14999300	Glaive Tempest
+91666	14999301	Glaive Tempest
+91667	14999302	Glaive Tempest
+91668	14999303	Weapon Expertise
+91669	14999304	Weapon Expertise
+91670	14999305	Serrated Blades
+91671	14999306	Serrated Blades
+91672	14999307	Serrated Blades
+91673	14999308	Fresh Blood
+91674	14999309	Fresh Blood
+91675	14999310	Fresh Blood
+91676	14999311	Blade Ward
+91677	14999312	Blade Ward
+91678	14999313	Blade Ward
+91679	14999314	Focused Strikes
+91680	14999315	Focused Strikes
+91681	14999316	Focused Strikes
+91682	14999317	Bloodlet
+91683	14999318	Bloodlet
+91684	14999319	Bloodlet
+91685	14999320	Combat Agility
+91686	14999321	Combat Agility
+91687	14999322	Combat Agility
+91688	14999323	Combat Agility
+91689	14999324	Combat Agility
+91690	14999325	Spinning Steel
+91691	14999326	Spinning Steel
+91692	14999327	Spinning Steel
+91693	14999328	Burning Wounds
+91694	14999329	Burning Wounds
+91695	14999330	Trail of Ruin
+91696	14999331	Master of the Glaive
+91697	14999332	Master of the Glaive
+91698	14999333	Dancing Shadows
+91699	14999334	Dancing Shadows
+91700	14999335	Dancing Shadows
+91701	14999336	Insatiable Hunger
+91702	14999337	Insatiable Hunger
+91703	14999338	Insatiable Hunger
+91704	14999339	Relentless Onslaught
+91705	14999340	Relentless Onslaught
+91706	14999341	Prey on the Weak
+91707	14999342	Prey on the Weak
+91708	14999343	Prey on the Weak
+91709	14999344	Prey on the Weak
+91710	14999345	Prey on the Weak
+91711	14999346	Fel Blade Dance
+91712	14999347	Illidari Swiftness
+91713	14999348	Illidari Swiftness
+91714	14999349	Illidari Swiftness
+91715	14999350	Illidari Swiftness
+91716	14999351	Illidari Swiftness
+91717	14999352	Keen Blades
+91718	14999353	Keen Blades
+91719	14999354	Keen Blades
+91720	14999355	Keen Blades
+91721	14999356	Keen Blades
+91722	14999357	Opportunist
+91723	14999358	Opportunist
+91724	14999359	Opportunist
+91725	14999360	Fel Reflexes
+91726	14999361	Fel Reflexes
+91727	14999362	Fel Reflexes
+91728	14999363	Prepared
+91729	14999364	Prepared
+91730	14999365	Prepared
+91731	14999366	Deadly Momentum
+91732	14999367	Deadly Momentum
+91733	14999368	Deadly Momentum
+91734	14999369	Felsong
+91735	14999370	Felsong
+91736	14999371	Felsong
+91737	14999372	Ominous Call
+91738	14999373	Ominous Call
+91739	14999374	Ominous Call
+91740	14999375	Ominous Call
+91741	14999376	Ominous Call
+91742	14999377	Momentum
+91743	14999378	Shackles of Vengeance
+91744	14999379	Shackles of Vengeance
+91745	14999380	Shackles of Vengeance
+91746	14999381	Unbound Chaos
+91747	14999382	Unbound Chaos
+91748	14999383	Unbound Chaos
+91749	14999384	Desperate Instincts
+91750	14999385	Desperate Instincts
+91751	14999386	Fel-Infused Blades
+91752	14999387	Fel-Infused Blades
+91753	14999388	Fel-Infused Blades
+91754	14999389	Preemptive Strike
+91755	14999390	Preemptive Strike
+91756	14999391	Preemptive Strike
+91757	14999392	Predator's Instinct
+91758	14999393	Predator's Instinct
+91759	14999394	Predator's Instinct
+91760	14999395	Predator's Instinct
+91761	14999396	Predator's Instinct
+91762	14999397	Unrestrained Fury
+91763	14999398	Unrestrained Fury
+91764	14999399	Unrestrained Fury
+91800	14999400	Blade Respite
+91801	14999401	Blade Dance
+91802	14999402	Blade Respite
+91803	14999403	Blade Dance
+91804	14999404	Blade Respite
+91805	14999405	Blade Dance
+91806	14999406	Blade Respite
+91807	14999407	Blade Dance
+91808	14999408	Blade Respite
+91809	14999409	Blade Dance
+91810	14999410	Blade Respite
+91811	14999411	Blade Dance
+91812	14999412	Blade Respite
+91813	14999413	Blade Dance
+91814	14999414	Blade Respite
+91815	14999415	Blade Dance
+91816	14999416	Blade Respite
+91817	14999417	Blade Dance

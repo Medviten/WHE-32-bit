@@ -4,6 +4,8 @@ SET @ActionbarMacro                                          =       64;
 SET @ActionbarItem                                           =      128;
 
 -- Spell IDs
+-- 14999100-14999499 are F-172_demon-hunter's (tools/races/dh_class_port.py writes them), as are SkillLine 9001-9003,
+-- SkillLineAbility 52001+, SkillRaceClassInfo 1300+, Talent 2300-2360, TalentTab 412-414 and creature guids 17200001+
 SET @SellAutoShot                                            =       75;
 SET @SpellHeroicStrike1                                      =       78;
 SET @SpellFireball1                                          =      133;
@@ -488,6 +490,54 @@ SET @AllianceSkyborneMask                                       =   0; -- F-103
 SET @AllianceSkyborneHelmetMask                                 =   0;
 SET @HordeSkyborneMask                                          =   0; -- F-104
 SET @HordeSkyborneHelmetMask                                    =   0;
+-- >>> CoA 1.9.9 races (tools/races/coa199_race_modpaks.py) >>> masks
+SET @SethrakMask                                                =   0; -- F-105
+SET @SethrakHelmetMask                                          =   0;
+SET @SurekiMask                                                 =   0; -- F-106
+SET @SurekiHelmetMask                                           =   0;
+SET @DreadlordMask                                              =   0; -- F-107
+SET @DreadlordHelmetMask                                        =   0;
+SET @TitanMask                                                  =   0; -- F-108
+SET @TitanHelmetMask                                            =   0;
+SET @FungarianMask                                              =   0; -- F-109
+SET @FungarianHelmetMask                                        =   0;
+SET @SaberonMask                                                =   0; -- F-110
+SET @SaberonHelmetMask                                          =   0;
+SET @DrakonidMask                                               =   0; -- F-111
+SET @DrakonidHelmetMask                                         =   0;
+SET @SporelingMask                                              =   0; -- F-112
+SET @SporelingHelmetMask                                        =   0;
+SET @StormforgedMask                                            =   0; -- F-113
+SET @StormforgedHelmetMask                                      =   0;
+SET @MoargMask                                                  =   0; -- F-114
+SET @MoargHelmetMask                                            =   0;
+SET @NerubianMask                                               =   0; -- F-115
+SET @NerubianHelmetMask                                         =   0;
+SET @LichMask                                                   =   0; -- F-116
+SET @LichHelmetMask                                             =   0;
+SET @MoguMask                                                   =   0; -- F-117
+SET @MoguHelmetMask                                             =   0;
+SET @LostOneMask                                                =   0; -- F-118
+SET @LostOneHelmetMask                                          =   0;
+SET @DrakkinMask                                                =   0; -- F-119
+SET @DrakkinHelmetMask                                          =   0;
+SET @AllianceOrcMask                                            =   0; -- F-120
+SET @AllianceOrcHelmetMask                                      =   0;
+SET @HarpyMask                                                  =   0; -- F-121
+SET @HarpyHelmetMask                                            =   0;
+SET @IllidariBloodElfMask                                       =   0; -- F-122
+SET @IllidariBloodElfHelmetMask                                 =   0;
+SET @IllidariNightElfMask                                       =   0; -- F-123
+SET @IllidariNightElfHelmetMask                                 =   0;
+SET @JinyuMask                                                  =   0; -- F-124
+SET @JinyuHelmetMask                                            =   0;
+SET @TwoHeadedOgreMask                                          =   0; -- F-125
+SET @TwoHeadedOgreHelmetMask                                    =   0;
+SET @GrummleMask                                                =   0; -- F-126
+SET @GrummleHelmetMask                                          =   0;
+SET @EluneChosenMask                                            =   0; -- F-127
+SET @EluneChosenHelmetMask                                      =   0;
+-- <<< CoA 1.9.9 races <<< masks
 
 -- New Race Models
 SET @NextModelID                                               =    39999;
@@ -514,8 +564,8 @@ SET @BrokenMaleModel                                           =     39990; -- o
 SET @BrokenFemaleModel                                         =     39991; -- own id, not stock 2368
 SET @KulTiranMaleModel                                         =    @NextModelID := @NextModelID +1; -- 40008;
 SET @KulTiranFemaleModel                                       =    @NextModelID := @NextModelID +1; -- 40009;
-SET @GilneanMaleModel                                          =    @NextModelID := @NextModelID +1; -- 40010; -- Cataclysm human
-SET @GilneanFemaleModel                                        =    @NextModelID := @NextModelID +1; -- 40011; -- Cataclysm human
+SET @GilneanMaleModel                                          =    @NextModelID := @NextModelID +1; -- 40010; -- human copy
+SET @GilneanFemaleModel                                        =    @NextModelID := @NextModelID +1; -- 40011; -- human copy
 SET @HighmountainTaurenMaleModel                               =    @NextModelID := @NextModelID +1; -- 40012;
 SET @HighmountainTaurenFemaleModel                             =    @NextModelID := @NextModelID +1; -- 40013;
 SET @NagaMaleModel                                             =    @NextModelID := @NextModelID +1; -- 40014;
@@ -831,6 +881,54 @@ SET @AllianceSkyborneMaleDisplayExtra                           =   @NextDisplay
 SET @AllianceSkyborneFemaleDisplayExtra                         =   @NextDisplayExtraID := @NextDisplayExtraID +1;
 SET @HordeSkyborneMaleDisplayExtra                              =   @NextDisplayExtraID := @NextDisplayExtraID +1;
 SET @HordeSkyborneFemaleDisplayExtra                            =   @NextDisplayExtraID := @NextDisplayExtraID +1;
+-- >>> CoA 1.9.9 races (tools/races/coa199_race_modpaks.py) >>> extras
+SET @SethrakMaleDisplayExtra                                    =   @NextDisplayExtraID := @NextDisplayExtraID +1;
+SET @SethrakFemaleDisplayExtra                                  =   @NextDisplayExtraID := @NextDisplayExtraID +1;
+SET @SurekiMaleDisplayExtra                                     =   @NextDisplayExtraID := @NextDisplayExtraID +1;
+SET @SurekiFemaleDisplayExtra                                   =   @NextDisplayExtraID := @NextDisplayExtraID +1;
+SET @DreadlordMaleDisplayExtra                                  =   @NextDisplayExtraID := @NextDisplayExtraID +1;
+SET @DreadlordFemaleDisplayExtra                                =   @NextDisplayExtraID := @NextDisplayExtraID +1;
+SET @TitanMaleDisplayExtra                                      =   @NextDisplayExtraID := @NextDisplayExtraID +1;
+SET @TitanFemaleDisplayExtra                                    =   @NextDisplayExtraID := @NextDisplayExtraID +1;
+SET @FungarianMaleDisplayExtra                                  =   @NextDisplayExtraID := @NextDisplayExtraID +1;
+SET @FungarianFemaleDisplayExtra                                =   @NextDisplayExtraID := @NextDisplayExtraID +1;
+SET @SaberonMaleDisplayExtra                                    =   @NextDisplayExtraID := @NextDisplayExtraID +1;
+SET @SaberonFemaleDisplayExtra                                  =   @NextDisplayExtraID := @NextDisplayExtraID +1;
+SET @DrakonidMaleDisplayExtra                                   =   @NextDisplayExtraID := @NextDisplayExtraID +1;
+SET @DrakonidFemaleDisplayExtra                                 =   @NextDisplayExtraID := @NextDisplayExtraID +1;
+SET @SporelingMaleDisplayExtra                                  =   @NextDisplayExtraID := @NextDisplayExtraID +1;
+SET @SporelingFemaleDisplayExtra                                =   @NextDisplayExtraID := @NextDisplayExtraID +1;
+SET @StormforgedMaleDisplayExtra                                =   @NextDisplayExtraID := @NextDisplayExtraID +1;
+SET @StormforgedFemaleDisplayExtra                              =   @NextDisplayExtraID := @NextDisplayExtraID +1;
+SET @MoargMaleDisplayExtra                                      =   @NextDisplayExtraID := @NextDisplayExtraID +1;
+SET @MoargFemaleDisplayExtra                                    =   @NextDisplayExtraID := @NextDisplayExtraID +1;
+SET @NerubianMaleDisplayExtra                                   =   @NextDisplayExtraID := @NextDisplayExtraID +1;
+SET @NerubianFemaleDisplayExtra                                 =   @NextDisplayExtraID := @NextDisplayExtraID +1;
+SET @LichMaleDisplayExtra                                       =   @NextDisplayExtraID := @NextDisplayExtraID +1;
+SET @LichFemaleDisplayExtra                                     =   @NextDisplayExtraID := @NextDisplayExtraID +1;
+SET @MoguMaleDisplayExtra                                       =   @NextDisplayExtraID := @NextDisplayExtraID +1;
+SET @MoguFemaleDisplayExtra                                     =   @NextDisplayExtraID := @NextDisplayExtraID +1;
+SET @LostOneMaleDisplayExtra                                    =   @NextDisplayExtraID := @NextDisplayExtraID +1;
+SET @LostOneFemaleDisplayExtra                                  =   @NextDisplayExtraID := @NextDisplayExtraID +1;
+SET @DrakkinMaleDisplayExtra                                    =   @NextDisplayExtraID := @NextDisplayExtraID +1;
+SET @DrakkinFemaleDisplayExtra                                  =   @NextDisplayExtraID := @NextDisplayExtraID +1;
+SET @AllianceOrcMaleDisplayExtra                                =   @NextDisplayExtraID := @NextDisplayExtraID +1;
+SET @AllianceOrcFemaleDisplayExtra                              =   @NextDisplayExtraID := @NextDisplayExtraID +1;
+SET @HarpyMaleDisplayExtra                                      =   @NextDisplayExtraID := @NextDisplayExtraID +1;
+SET @HarpyFemaleDisplayExtra                                    =   @NextDisplayExtraID := @NextDisplayExtraID +1;
+SET @IllidariBloodElfMaleDisplayExtra                           =   @NextDisplayExtraID := @NextDisplayExtraID +1;
+SET @IllidariBloodElfFemaleDisplayExtra                         =   @NextDisplayExtraID := @NextDisplayExtraID +1;
+SET @IllidariNightElfMaleDisplayExtra                           =   @NextDisplayExtraID := @NextDisplayExtraID +1;
+SET @IllidariNightElfFemaleDisplayExtra                         =   @NextDisplayExtraID := @NextDisplayExtraID +1;
+SET @JinyuMaleDisplayExtra                                      =   @NextDisplayExtraID := @NextDisplayExtraID +1;
+SET @JinyuFemaleDisplayExtra                                    =   @NextDisplayExtraID := @NextDisplayExtraID +1;
+SET @TwoHeadedOgreMaleDisplayExtra                              =   @NextDisplayExtraID := @NextDisplayExtraID +1;
+SET @TwoHeadedOgreFemaleDisplayExtra                            =   @NextDisplayExtraID := @NextDisplayExtraID +1;
+SET @GrummleMaleDisplayExtra                                    =   @NextDisplayExtraID := @NextDisplayExtraID +1;
+SET @GrummleFemaleDisplayExtra                                  =   @NextDisplayExtraID := @NextDisplayExtraID +1;
+SET @EluneChosenMaleDisplayExtra                                =   @NextDisplayExtraID := @NextDisplayExtraID +1;
+SET @EluneChosenFemaleDisplayExtra                              =   @NextDisplayExtraID := @NextDisplayExtraID +1;
+-- <<< CoA 1.9.9 races <<< extras
 
 -- creature_template
 SET @NextCreatureID                                            =    55273;
@@ -954,6 +1052,31 @@ SET @AllianceHaranirRacials                                     =   844;
 SET @HordeHaranirRacials                                        =   845;
 SET @AllianceSkyborneRacials                                    =   846;
 SET @HordeSkyborneRacials                                       =   847;
+-- >>> CoA 1.9.9 races (tools/races/coa199_race_modpaks.py) >>> racials
+SET @SethrakRacials                                             =   848;
+SET @SurekiRacials                                              =   849;
+SET @DreadlordRacials                                           =   850;
+SET @TitanRacials                                               =   851;
+SET @FungarianRacials                                           =   852;
+SET @SaberonRacials                                             =   853;
+SET @DrakonidRacials                                            =   854;
+SET @SporelingRacials                                           =   855;
+SET @StormforgedRacials                                         =   856;
+SET @MoargRacials                                               =   857;
+SET @NerubianRacials                                            =   858;
+SET @LichRacials                                                =   859;
+SET @MoguRacials                                                =   860;
+SET @LostOneRacials                                             =   861;
+SET @DrakkinRacials                                             =   862;
+SET @AllianceOrcRacials                                         =   863;
+SET @HarpyRacials                                               =   864;
+SET @IllidariBloodElfRacials                                    =   865;
+SET @IllidariNightElfRacials                                    =   866;
+SET @JinyuRacials                                               =   867;
+SET @TwoHeadedOgreRacials                                       =   868;
+SET @GrummleRacials                                             =   869;
+SET @EluneChosenRacials                                         =   870;
+-- <<< CoA 1.9.9 races <<< racials
 
 -- Racial spells
 SET @Cannibalize                                               = @SpellCannibalize; -- Undead racial
@@ -1311,6 +1434,7 @@ SET @WorgenSkillLineAbility2                                   =    21982;
 SET @WorgenSkillLineAbility3                                   =    21983;
 SET @WorgenSkillLineAbility4                                   =    21984;
 SET @WorgenSkillLineAbility5                                   =    31501; -- Running Wild (not learned from the skill: src/modpaks/F-024_mod-playable-worgen)
+SET @WorgenSkillLineAbility6                                   =    31502; -- Two Forms
 SET @GoblinSkillLineAbility1                                   =    21985;
 SET @GoblinSkillLineAbility2                                   =    21986;
 SET @GoblinSkillLineAbility3                                   =    21987;
@@ -1476,6 +1600,31 @@ SET @AllianceHaranirRacialSkillRaceClass                        =   1192;
 SET @HordeHaranirRacialSkillRaceClass                           =   1193;
 SET @AllianceSkyborneRacialSkillRaceClass                       =   1194;
 SET @HordeSkyborneRacialSkillRaceClass                          =   1195;
+-- >>> CoA 1.9.9 races (tools/races/coa199_race_modpaks.py) >>> srci
+SET @SethrakRacialSkillRaceClass                                =   1196;
+SET @SurekiRacialSkillRaceClass                                 =   1197;
+SET @DreadlordRacialSkillRaceClass                              =   1198;
+SET @TitanRacialSkillRaceClass                                  =   1199;
+SET @FungarianRacialSkillRaceClass                              =   1200;
+SET @SaberonRacialSkillRaceClass                                =   1201;
+SET @DrakonidRacialSkillRaceClass                               =   1202;
+SET @SporelingRacialSkillRaceClass                              =   1203;
+SET @StormforgedRacialSkillRaceClass                            =   1204;
+SET @MoargRacialSkillRaceClass                                  =   1205;
+SET @NerubianRacialSkillRaceClass                               =   1206;
+SET @LichRacialSkillRaceClass                                   =   1207;
+SET @MoguRacialSkillRaceClass                                   =   1208;
+SET @LostOneRacialSkillRaceClass                                =   1209;
+SET @DrakkinRacialSkillRaceClass                                =   1210;
+SET @AllianceOrcRacialSkillRaceClass                            =   1211;
+SET @HarpyRacialSkillRaceClass                                  =   1212;
+SET @IllidariBloodElfRacialSkillRaceClass                       =   1213;
+SET @IllidariNightElfRacialSkillRaceClass                       =   1214;
+SET @JinyuRacialSkillRaceClass                                  =   1215;
+SET @TwoHeadedOgreRacialSkillRaceClass                          =   1216;
+SET @GrummleRacialSkillRaceClass                                =   1217;
+SET @EluneChosenRacialSkillRaceClass                            =   1218;
+-- <<< CoA 1.9.9 races <<< srci
 
 -- Weapon SkillRaceClass
 SET @AxesHunterSkillRaceClass1                                 =      117; -- Hunter: Orc, Dwarf, Tauren, Troll
@@ -1625,6 +1774,54 @@ SET @AllianceSkyborneMaleModel                                  =   @NextModelID
 SET @AllianceSkyborneFemaleModel                                =   @NextModelID := @NextModelID +1;
 SET @HordeSkyborneMaleModel                                     =   @NextModelID := @NextModelID +1;
 SET @HordeSkyborneFemaleModel                                   =   @NextModelID := @NextModelID +1;
+-- >>> CoA 1.9.9 races (tools/races/coa199_race_modpaks.py) >>> models
+SET @SethrakMaleModel                                           =   @NextModelID := @NextModelID +1;
+SET @SethrakFemaleModel                                         =   @NextModelID := @NextModelID +1;
+SET @SurekiMaleModel                                            =   @NextModelID := @NextModelID +1;
+SET @SurekiFemaleModel                                          =   @NextModelID := @NextModelID +1;
+SET @DreadlordMaleModel                                         =   @NextModelID := @NextModelID +1;
+SET @DreadlordFemaleModel                                       =   @NextModelID := @NextModelID +1;
+SET @TitanMaleModel                                             =   @NextModelID := @NextModelID +1;
+SET @TitanFemaleModel                                           =   @NextModelID := @NextModelID +1;
+SET @FungarianMaleModel                                         =   @NextModelID := @NextModelID +1;
+SET @FungarianFemaleModel                                       =   @NextModelID := @NextModelID +1;
+SET @SaberonMaleModel                                           =   @NextModelID := @NextModelID +1;
+SET @SaberonFemaleModel                                         =   @NextModelID := @NextModelID +1;
+SET @DrakonidMaleModel                                          =   @NextModelID := @NextModelID +1;
+SET @DrakonidFemaleModel                                        =   @NextModelID := @NextModelID +1;
+SET @SporelingMaleModel                                         =   @NextModelID := @NextModelID +1;
+SET @SporelingFemaleModel                                       =   @NextModelID := @NextModelID +1;
+SET @StormforgedMaleModel                                       =   @NextModelID := @NextModelID +1;
+SET @StormforgedFemaleModel                                     =   @NextModelID := @NextModelID +1;
+SET @MoargMaleModel                                             =   @NextModelID := @NextModelID +1;
+SET @MoargFemaleModel                                           =   @NextModelID := @NextModelID +1;
+SET @NerubianMaleModel                                          =   @NextModelID := @NextModelID +1;
+SET @NerubianFemaleModel                                        =   @NextModelID := @NextModelID +1;
+SET @LichMaleModel                                              =   @NextModelID := @NextModelID +1;
+SET @LichFemaleModel                                            =   @NextModelID := @NextModelID +1;
+SET @MoguMaleModel                                              =   @NextModelID := @NextModelID +1;
+SET @MoguFemaleModel                                            =   @NextModelID := @NextModelID +1;
+SET @LostOneMaleModel                                           =   @NextModelID := @NextModelID +1;
+SET @LostOneFemaleModel                                         =   @NextModelID := @NextModelID +1;
+SET @DrakkinMaleModel                                           =   @NextModelID := @NextModelID +1;
+SET @DrakkinFemaleModel                                         =   @NextModelID := @NextModelID +1;
+SET @AllianceOrcMaleModel                                       =   @NextModelID := @NextModelID +1;
+SET @AllianceOrcFemaleModel                                     =   @NextModelID := @NextModelID +1;
+SET @HarpyMaleModel                                             =   @NextModelID := @NextModelID +1;
+SET @HarpyFemaleModel                                           =   @NextModelID := @NextModelID +1;
+SET @IllidariBloodElfMaleModel                                  =   @NextModelID := @NextModelID +1;
+SET @IllidariBloodElfFemaleModel                                =   @NextModelID := @NextModelID +1;
+SET @IllidariNightElfMaleModel                                  =   @NextModelID := @NextModelID +1;
+SET @IllidariNightElfFemaleModel                                =   @NextModelID := @NextModelID +1;
+SET @JinyuMaleModel                                             =   @NextModelID := @NextModelID +1;
+SET @JinyuFemaleModel                                           =   @NextModelID := @NextModelID +1;
+SET @TwoHeadedOgreMaleModel                                     =   @NextModelID := @NextModelID +1;
+SET @TwoHeadedOgreFemaleModel                                   =   @NextModelID := @NextModelID +1;
+SET @GrummleMaleModel                                           =   @NextModelID := @NextModelID +1;
+SET @GrummleFemaleModel                                         =   @NextModelID := @NextModelID +1;
+SET @EluneChosenMaleModel                                       =   @NextModelID := @NextModelID +1;
+SET @EluneChosenFemaleModel                                     =   @NextModelID := @NextModelID +1;
+-- <<< CoA 1.9.9 races <<< models
 
 -- Mount Display IDs
 SET @MechagonMechanostriderDisplay                             =    @NextDisplayID := @NextDisplayID +1;
@@ -1667,12 +1864,12 @@ SET @AvengingFelcrusherDisplay                                 =    @NextDisplay
 SET @GloriousFelcrusherDisplay                                 =    @NextDisplayID := @NextDisplayID +1;
 SET @NightborneManasaberDisplay                                =    @NextDisplayID := @NextDisplayID +1;
 SET @StarcursedVoidstriderDisplay                              =    @NextDisplayID := @NextDisplayID +1;
-SET @ForsakenWarhorseDisplay                                   =    @NextDisplayID := @NextDisplayID +1; -- F-087
-SET @ForsakenChargerDisplay                                    =    @NextDisplayID := @NextDisplayID +1; -- F-087
-SET @DruidLynxSkinRedDisplay                                   =    @NextDisplayID := @NextDisplayID +1; -- F-011
-SET @DruidDragonHawkSkinDisplay                                =    @NextDisplayID := @NextDisplayID +1; -- F-011
-SET @DruidDragonHawkSkin01Display                              =    @NextDisplayID := @NextDisplayID +1; -- F-011
-SET @DruidManaWurmSkinDisplay                                  =    @NextDisplayID := @NextDisplayID +1; -- F-011
+SET @ForsakenWarhorseDisplay                                    =    @NextDisplayID := @NextDisplayID +1; -- F-087
+SET @ForsakenChargerDisplay                                     =    @NextDisplayID := @NextDisplayID +1; -- F-087
+SET @DruidLynxSkinRedDisplay                                    =    @NextDisplayID := @NextDisplayID +1; -- F-011
+SET @DruidDragonHawkSkinDisplay                                 =    @NextDisplayID := @NextDisplayID +1; -- F-011
+SET @DruidDragonHawkSkin01Display                               =    @NextDisplayID := @NextDisplayID +1; -- F-011
+SET @DruidManaWurmSkinDisplay                                   =    @NextDisplayID := @NextDisplayID +1; -- F-011
 SET @CultistMaleDisplay                                         =   @NextDisplayID := @NextDisplayID +1;
 SET @CultistFemaleDisplay                                       =   @NextDisplayID := @NextDisplayID +1;
 SET @ManariMaleDisplay                                          =   @NextDisplayID := @NextDisplayID +1;
@@ -1685,6 +1882,181 @@ SET @AllianceSkyborneMaleDisplay                                =   @NextDisplay
 SET @AllianceSkyborneFemaleDisplay                              =   @NextDisplayID := @NextDisplayID +1;
 SET @HordeSkyborneMaleDisplay                                   =   @NextDisplayID := @NextDisplayID +1;
 SET @HordeSkyborneFemaleDisplay                                 =   @NextDisplayID := @NextDisplayID +1;
+-- >>> CoA 1.9.9 races (tools/races/coa199_race_modpaks.py) >>> displays
+SET @SethrakMaleDisplay                                         =   @NextDisplayID := @NextDisplayID +1;
+SET @SethrakFemaleDisplay                                       =   @NextDisplayID := @NextDisplayID +1;
+SET @SurekiMaleDisplay                                          =   @NextDisplayID := @NextDisplayID +1;
+SET @SurekiFemaleDisplay                                        =   @NextDisplayID := @NextDisplayID +1;
+SET @DreadlordMaleDisplay                                       =   @NextDisplayID := @NextDisplayID +1;
+SET @DreadlordFemaleDisplay                                     =   @NextDisplayID := @NextDisplayID +1;
+SET @TitanMaleDisplay                                           =   @NextDisplayID := @NextDisplayID +1;
+SET @TitanFemaleDisplay                                         =   @NextDisplayID := @NextDisplayID +1;
+SET @FungarianMaleDisplay                                       =   @NextDisplayID := @NextDisplayID +1;
+SET @FungarianFemaleDisplay                                     =   @NextDisplayID := @NextDisplayID +1;
+SET @SaberonMaleDisplay                                         =   @NextDisplayID := @NextDisplayID +1;
+SET @SaberonFemaleDisplay                                       =   @NextDisplayID := @NextDisplayID +1;
+SET @DrakonidMaleDisplay                                        =   @NextDisplayID := @NextDisplayID +1;
+SET @DrakonidFemaleDisplay                                      =   @NextDisplayID := @NextDisplayID +1;
+SET @SporelingMaleDisplay                                       =   @NextDisplayID := @NextDisplayID +1;
+SET @SporelingFemaleDisplay                                     =   @NextDisplayID := @NextDisplayID +1;
+SET @StormforgedMaleDisplay                                     =   @NextDisplayID := @NextDisplayID +1;
+SET @StormforgedFemaleDisplay                                   =   @NextDisplayID := @NextDisplayID +1;
+SET @MoargMaleDisplay                                           =   @NextDisplayID := @NextDisplayID +1;
+SET @MoargFemaleDisplay                                         =   @NextDisplayID := @NextDisplayID +1;
+SET @NerubianMaleDisplay                                        =   @NextDisplayID := @NextDisplayID +1;
+SET @NerubianFemaleDisplay                                      =   @NextDisplayID := @NextDisplayID +1;
+SET @LichMaleDisplay                                            =   @NextDisplayID := @NextDisplayID +1;
+SET @LichFemaleDisplay                                          =   @NextDisplayID := @NextDisplayID +1;
+SET @MoguMaleDisplay                                            =   @NextDisplayID := @NextDisplayID +1;
+SET @MoguFemaleDisplay                                          =   @NextDisplayID := @NextDisplayID +1;
+SET @LostOneMaleDisplay                                         =   @NextDisplayID := @NextDisplayID +1;
+SET @LostOneFemaleDisplay                                       =   @NextDisplayID := @NextDisplayID +1;
+SET @DrakkinMaleDisplay                                         =   @NextDisplayID := @NextDisplayID +1;
+SET @DrakkinFemaleDisplay                                       =   @NextDisplayID := @NextDisplayID +1;
+SET @AllianceOrcMaleDisplay                                     =   @NextDisplayID := @NextDisplayID +1;
+SET @AllianceOrcFemaleDisplay                                   =   @NextDisplayID := @NextDisplayID +1;
+SET @HarpyMaleDisplay                                           =   @NextDisplayID := @NextDisplayID +1;
+SET @HarpyFemaleDisplay                                         =   @NextDisplayID := @NextDisplayID +1;
+SET @IllidariBloodElfMaleDisplay                                =   @NextDisplayID := @NextDisplayID +1;
+SET @IllidariBloodElfFemaleDisplay                              =   @NextDisplayID := @NextDisplayID +1;
+SET @IllidariNightElfMaleDisplay                                =   @NextDisplayID := @NextDisplayID +1;
+SET @IllidariNightElfFemaleDisplay                              =   @NextDisplayID := @NextDisplayID +1;
+SET @JinyuMaleDisplay                                           =   @NextDisplayID := @NextDisplayID +1;
+SET @JinyuFemaleDisplay                                         =   @NextDisplayID := @NextDisplayID +1;
+SET @TwoHeadedOgreMaleDisplay                                   =   @NextDisplayID := @NextDisplayID +1;
+SET @TwoHeadedOgreFemaleDisplay                                 =   @NextDisplayID := @NextDisplayID +1;
+SET @GrummleMaleDisplay                                         =   @NextDisplayID := @NextDisplayID +1;
+SET @GrummleFemaleDisplay                                       =   @NextDisplayID := @NextDisplayID +1;
+SET @EluneChosenMaleDisplay                                     =   @NextDisplayID := @NextDisplayID +1;
+SET @EluneChosenFemaleDisplay                                   =   @NextDisplayID := @NextDisplayID +1;
+-- <<< CoA 1.9.9 races <<< displays
+-- >>> Haranir druid forms (tools/races/haranir_druid_forms.py) >>>
+SET @DruidCatHaranirModel                                       =   @NextModelID := @NextModelID +1;
+SET @DruidCatHaranir0Display                                    =   @NextDisplayID := @NextDisplayID +1;
+SET @DruidCatHaranir1Display                                    =   @NextDisplayID := @NextDisplayID +1;
+SET @DruidCatHaranir2Display                                    =   @NextDisplayID := @NextDisplayID +1;
+SET @DruidCatHaranir3Display                                    =   @NextDisplayID := @NextDisplayID +1;
+SET @DruidCatHaranir4Display                                    =   @NextDisplayID := @NextDisplayID +1;
+SET @DruidBearHaranirModel                                      =   @NextModelID := @NextModelID +1;
+SET @DruidBearHaranir0Display                                   =   @NextDisplayID := @NextDisplayID +1;
+SET @DruidBearHaranir1Display                                   =   @NextDisplayID := @NextDisplayID +1;
+SET @DruidBearHaranir2Display                                   =   @NextDisplayID := @NextDisplayID +1;
+SET @DruidBearHaranir3Display                                   =   @NextDisplayID := @NextDisplayID +1;
+SET @DruidBearHaranir4Display                                   =   @NextDisplayID := @NextDisplayID +1;
+SET @DruidTravelHaranirModel                                    =   @NextModelID := @NextModelID +1;
+SET @DruidTravelHaranir0Display                                 =   @NextDisplayID := @NextDisplayID +1;
+SET @DruidTravelHaranir1Display                                 =   @NextDisplayID := @NextDisplayID +1;
+SET @DruidTravelHaranir2Display                                 =   @NextDisplayID := @NextDisplayID +1;
+SET @DruidTravelHaranir3Display                                 =   @NextDisplayID := @NextDisplayID +1;
+SET @DruidTravelHaranir4Display                                 =   @NextDisplayID := @NextDisplayID +1;
+SET @DruidAquaticHaranirModel                                   =   @NextModelID := @NextModelID +1;
+SET @DruidAquaticHaranir0Display                                =   @NextDisplayID := @NextDisplayID +1;
+SET @DruidAquaticHaranir1Display                                =   @NextDisplayID := @NextDisplayID +1;
+SET @DruidAquaticHaranir2Display                                =   @NextDisplayID := @NextDisplayID +1;
+SET @DruidAquaticHaranir3Display                                =   @NextDisplayID := @NextDisplayID +1;
+SET @DruidAquaticHaranir4Display                                =   @NextDisplayID := @NextDisplayID +1;
+SET @DruidMoonkinHaranirModel                                   =   @NextModelID := @NextModelID +1;
+SET @DruidMoonkinHaranir0Display                                =   @NextDisplayID := @NextDisplayID +1;
+SET @DruidMoonkinHaranir1Display                                =   @NextDisplayID := @NextDisplayID +1;
+SET @DruidMoonkinHaranir2Display                                =   @NextDisplayID := @NextDisplayID +1;
+SET @DruidMoonkinHaranir3Display                                =   @NextDisplayID := @NextDisplayID +1;
+SET @DruidMoonkinHaranir4Display                                =   @NextDisplayID := @NextDisplayID +1;
+SET @DruidTreeHaranirModel                                      =   @NextModelID := @NextModelID +1;
+SET @DruidTreeHaranir0Display                                   =   @NextDisplayID := @NextDisplayID +1;
+-- <<< Haranir druid forms <<<
+-- >>> Retail totems (tools/races/retail_totems.py) >>>
+SET @PandarenFireTotemModel                                     =   @NextModelID := @NextModelID +1;
+SET @PandarenFireTotem                                          =   @NextDisplayID := @NextDisplayID +1;
+SET @PandarenEarthTotemModel                                    =   @NextModelID := @NextModelID +1;
+SET @PandarenEarthTotem                                         =   @NextDisplayID := @NextDisplayID +1;
+SET @PandarenWaterTotemModel                                    =   @NextModelID := @NextModelID +1;
+SET @PandarenWaterTotem                                         =   @NextDisplayID := @NextDisplayID +1;
+SET @PandarenAirTotemModel                                      =   @NextModelID := @NextModelID +1;
+SET @PandarenAirTotem                                           =   @NextDisplayID := @NextDisplayID +1;
+SET @HighmountainTaurenFireTotemModel                           =   @NextModelID := @NextModelID +1;
+SET @HighmountainTaurenFireTotem                                =   @NextDisplayID := @NextDisplayID +1;
+SET @HighmountainTaurenEarthTotemModel                          =   @NextModelID := @NextModelID +1;
+SET @HighmountainTaurenEarthTotem                               =   @NextDisplayID := @NextDisplayID +1;
+SET @HighmountainTaurenWaterTotemModel                          =   @NextModelID := @NextModelID +1;
+SET @HighmountainTaurenWaterTotem                               =   @NextDisplayID := @NextDisplayID +1;
+SET @HighmountainTaurenAirTotemModel                            =   @NextModelID := @NextModelID +1;
+SET @HighmountainTaurenAirTotem                                 =   @NextDisplayID := @NextDisplayID +1;
+SET @ZandalariTrollFireTotemModel                               =   @NextModelID := @NextModelID +1;
+SET @ZandalariTrollFireTotem                                    =   @NextDisplayID := @NextDisplayID +1;
+SET @ZandalariTrollEarthTotemModel                              =   @NextModelID := @NextModelID +1;
+SET @ZandalariTrollEarthTotem                                   =   @NextDisplayID := @NextDisplayID +1;
+SET @ZandalariTrollWaterTotemModel                              =   @NextModelID := @NextModelID +1;
+SET @ZandalariTrollWaterTotem                                   =   @NextDisplayID := @NextDisplayID +1;
+SET @ZandalariTrollAirTotemModel                                =   @NextModelID := @NextModelID +1;
+SET @ZandalariTrollAirTotem                                     =   @NextDisplayID := @NextDisplayID +1;
+SET @KulTiranFireTotemModel                                     =   @NextModelID := @NextModelID +1;
+SET @KulTiranFireTotem                                          =   @NextDisplayID := @NextDisplayID +1;
+SET @KulTiranEarthTotemModel                                    =   @NextModelID := @NextModelID +1;
+SET @KulTiranEarthTotem                                         =   @NextDisplayID := @NextDisplayID +1;
+SET @KulTiranWaterTotemModel                                    =   @NextModelID := @NextModelID +1;
+SET @KulTiranWaterTotem                                         =   @NextDisplayID := @NextDisplayID +1;
+SET @KulTiranAirTotemModel                                      =   @NextModelID := @NextModelID +1;
+SET @KulTiranAirTotem                                           =   @NextDisplayID := @NextDisplayID +1;
+SET @DarkIronDwarfFireTotemModel                                =   @NextModelID := @NextModelID +1;
+SET @DarkIronDwarfFireTotem                                     =   @NextDisplayID := @NextDisplayID +1;
+SET @DarkIronDwarfEarthTotemModel                               =   @NextModelID := @NextModelID +1;
+SET @DarkIronDwarfEarthTotem                                    =   @NextDisplayID := @NextDisplayID +1;
+SET @DarkIronDwarfWaterTotemModel                               =   @NextModelID := @NextModelID +1;
+SET @DarkIronDwarfWaterTotem                                    =   @NextDisplayID := @NextDisplayID +1;
+SET @DarkIronDwarfAirTotemModel                                 =   @NextModelID := @NextModelID +1;
+SET @DarkIronDwarfAirTotem                                      =   @NextDisplayID := @NextDisplayID +1;
+SET @VulperaFireTotemModel                                      =   @NextModelID := @NextModelID +1;
+SET @VulperaFireTotem                                           =   @NextDisplayID := @NextDisplayID +1;
+SET @VulperaEarthTotemModel                                     =   @NextModelID := @NextModelID +1;
+SET @VulperaEarthTotem                                          =   @NextDisplayID := @NextDisplayID +1;
+SET @VulperaWaterTotemModel                                     =   @NextModelID := @NextModelID +1;
+SET @VulperaWaterTotem                                          =   @NextDisplayID := @NextDisplayID +1;
+SET @VulperaAirTotemModel                                       =   @NextModelID := @NextModelID +1;
+SET @VulperaAirTotem                                            =   @NextDisplayID := @NextDisplayID +1;
+SET @MagharOrcFireTotemModel                                    =   @NextModelID := @NextModelID +1;
+SET @MagharOrcFireTotem                                         =   @NextDisplayID := @NextDisplayID +1;
+SET @MagharOrcEarthTotemModel                                   =   @NextModelID := @NextModelID +1;
+SET @MagharOrcEarthTotem                                        =   @NextDisplayID := @NextDisplayID +1;
+SET @MagharOrcWaterTotemModel                                   =   @NextModelID := @NextModelID +1;
+SET @MagharOrcWaterTotem                                        =   @NextDisplayID := @NextDisplayID +1;
+SET @MagharOrcAirTotemModel                                     =   @NextModelID := @NextModelID +1;
+SET @MagharOrcAirTotem                                          =   @NextDisplayID := @NextDisplayID +1;
+SET @HaranirFireTotemModel                                      =   @NextModelID := @NextModelID +1;
+SET @HaranirFireTotem                                           =   @NextDisplayID := @NextDisplayID +1;
+SET @HaranirEarthTotemModel                                     =   @NextModelID := @NextModelID +1;
+SET @HaranirEarthTotem                                          =   @NextDisplayID := @NextDisplayID +1;
+SET @HaranirWaterTotemModel                                     =   @NextModelID := @NextModelID +1;
+SET @HaranirWaterTotem                                          =   @NextDisplayID := @NextDisplayID +1;
+SET @HaranirAirTotemModel                                       =   @NextModelID := @NextModelID +1;
+SET @HaranirAirTotem                                            =   @NextDisplayID := @NextDisplayID +1;
+SET @FurbolgFireTotemModel                                      =   @NextModelID := @NextModelID +1;
+SET @FurbolgFireTotem                                           =   @NextDisplayID := @NextDisplayID +1;
+SET @FurbolgEarthTotemModel                                     =   @NextModelID := @NextModelID +1;
+SET @FurbolgEarthTotem                                          =   @NextDisplayID := @NextDisplayID +1;
+SET @FurbolgWaterTotemModel                                     =   @NextModelID := @NextModelID +1;
+SET @FurbolgWaterTotem                                          =   @NextDisplayID := @NextDisplayID +1;
+SET @FurbolgAirTotemModel                                       =   @NextModelID := @NextModelID +1;
+SET @FurbolgAirTotem                                            =   @NextDisplayID := @NextDisplayID +1;
+SET @TuskarrFireTotemModel                                      =   @NextModelID := @NextModelID +1;
+SET @TuskarrFireTotem                                           =   @NextDisplayID := @NextDisplayID +1;
+SET @TuskarrEarthTotemModel                                     =   @NextModelID := @NextModelID +1;
+SET @TuskarrEarthTotem                                          =   @NextDisplayID := @NextDisplayID +1;
+SET @TuskarrWaterTotemModel                                     =   @NextModelID := @NextModelID +1;
+SET @TuskarrWaterTotem                                          =   @NextDisplayID := @NextDisplayID +1;
+SET @TuskarrAirTotemModel                                       =   @NextModelID := @NextModelID +1;
+SET @TuskarrAirTotem                                            =   @NextDisplayID := @NextDisplayID +1;
+SET @NagaFireTotemModel                                         =   @NextModelID := @NextModelID +1;
+SET @NagaFireTotem                                              =   @NextDisplayID := @NextDisplayID +1;
+SET @NagaEarthTotemModel                                        =   @NextModelID := @NextModelID +1;
+SET @NagaEarthTotem                                             =   @NextDisplayID := @NextDisplayID +1;
+SET @NagaWaterTotemModel                                        =   @NextModelID := @NextModelID +1;
+SET @NagaWaterTotem                                             =   @NextDisplayID := @NextDisplayID +1;
+SET @NagaAirTotemModel                                          =   @NextModelID := @NextModelID +1;
+SET @NagaAirTotem                                               =   @NextDisplayID := @NextDisplayID +1;
+-- <<< Retail totems <<<
+-- >>> CoA 1.9.9 replaced looks (tools/races/coa199_replace.py) >>>
+SET @ArakkoaFemaleModel                                         =   @NextModelID := @NextModelID +1; -- F-054 was male only
+-- <<< CoA 1.9.9 replaced looks <<<
 
 -- Creature IDs
 SET @MechagonMechanostriderCreatureID                          =   @NextCreatureID := @NextCreatureID +1;
@@ -1729,8 +2101,12 @@ SET @NightborneManasaberCreatureID                             =   @NextCreature
 SET @StarcursedVoidstriderCreatureID                           =   @NextCreatureID := @NextCreatureID +1;
 SET @ForsakenWarhorseCreatureID                                 =   @NextCreatureID := @NextCreatureID +1; -- F-087
 SET @ForsakenChargerCreatureID                                  =   @NextCreatureID := @NextCreatureID +1; -- F-087
-SET @KezanPaladinTrainerCreatureID                             =    @NextCreatureID := @NextCreatureID +1; -- 55316; F-013 with F-029
-SET @KezanDruidTrainerCreatureID                               =    @NextCreatureID := @NextCreatureID +1; -- 55317; F-013 with F-029
+SET @GilneasPaladinTrainerCreatureID                           =    @NextCreatureID := @NextCreatureID +1; -- 55316; F-130 with F-029
+SET @GilneasShamanTrainerCreatureID                            =    @NextCreatureID := @NextCreatureID +1; -- 55317; F-130 with F-029
+SET @KezanPaladinTrainerCreatureID                             =    @NextCreatureID := @NextCreatureID +1; -- 55318; F-013 with F-029
+SET @KezanDruidTrainerCreatureID                               =    @NextCreatureID := @NextCreatureID +1; -- 55319; F-013 with F-029
+SET @DemonHunterTrainerCreatureID                            =    @NextCreatureID := @NextCreatureID +1; -- F-172
+SET @DemonHunterMetamorphosisCreatureID                      =    @NextCreatureID := @NextCreatureID +1; -- F-172, Metamorphosis' transform
 
 -- Mount Items
 SET @MechagonMechanostriderItem                                =   174067; -- BfA ID
@@ -2001,6 +2377,31 @@ SET @AllianceHaranirFactionTemplate                             =   9053; -- Ref
 SET @HordeHaranirFactionTemplate                                =   9054; -- References @HordeHaranirPlayer (free ID above retail; was 2295)
 SET @AllianceSkyborneFactionTemplate                            =   9055; -- References @AllianceSkybornePlayer (free ID above retail; was 2296)
 SET @HordeSkyborneFactionTemplate                               =   9056; -- References @HordeSkybornePlayer (free ID above retail; was 2297)
+-- >>> CoA 1.9.9 races (tools/races/coa199_race_modpaks.py) >>> templates
+SET @SethrakFactionTemplate                                     =   9057; -- References @SethrakPlayer (free ID above retail; was 2298)
+SET @SurekiFactionTemplate                                      =   9058; -- References @SurekiPlayer (free ID above retail; was 2299)
+SET @DreadlordFactionTemplate                                   =   9059; -- References @DreadlordPlayer (free ID above retail; was 2300)
+SET @TitanFactionTemplate                                       =   9060; -- References @TitanPlayer (free ID above retail; was 2301)
+SET @FungarianFactionTemplate                                   =   9061; -- References @FungarianPlayer (free ID above retail; was 2302)
+SET @SaberonFactionTemplate                                     =   9062; -- References @SaberonPlayer (free ID above retail; was 2303)
+SET @DrakonidFactionTemplate                                    =   9063; -- References @DrakonidPlayer (free ID above retail; was 2304)
+SET @SporelingFactionTemplate                                   =   9064; -- References @SporelingPlayer (free ID above retail; was 2305)
+SET @StormforgedFactionTemplate                                 =   9065; -- References @StormforgedPlayer (free ID above retail; was 2306)
+SET @MoargFactionTemplate                                       =   9066; -- References @MoargPlayer (free ID above retail; was 2307)
+SET @NerubianFactionTemplate                                    =   9067; -- References @NerubianPlayer (free ID above retail; was 2308)
+SET @LichFactionTemplate                                        =   9068; -- References @LichPlayer (free ID above retail; was 2309)
+SET @MoguFactionTemplate                                        =   9069; -- References @MoguPlayer (free ID above retail; was 2310)
+SET @LostOneFactionTemplate                                     =   9070; -- References @LostOnePlayer (free ID above retail; was 2311)
+SET @DrakkinFactionTemplate                                     =   9071; -- References @DrakkinPlayer (free ID above retail; was 2312)
+SET @AllianceOrcFactionTemplate                                 =   9072; -- References @AllianceOrcPlayer (free ID above retail; was 2313)
+SET @HarpyFactionTemplate                                       =   9073; -- References @HarpyPlayer (free ID above retail; was 2314)
+SET @IllidariBloodElfFactionTemplate                            =   9074; -- References @IllidariBloodElfPlayer (free ID above retail; was 2315)
+SET @IllidariNightElfFactionTemplate                            =   9075; -- References @IllidariNightElfPlayer (free ID above retail; was 2316)
+SET @JinyuFactionTemplate                                       =   9076; -- References @JinyuPlayer (free ID above retail; was 2317)
+SET @TwoHeadedOgreFactionTemplate                               =   9077; -- References @TwoHeadedOgrePlayer (free ID above retail; was 2318)
+SET @GrummleFactionTemplate                                     =   9078; -- References @GrummlePlayer (free ID above retail; was 2319)
+SET @EluneChosenFactionTemplate                                 =   9079; -- References @EluneChosenPlayer (free ID above retail; was 2320)
+-- <<< CoA 1.9.9 races <<< templates
 
 -- Reputation Indices
 SET @GoblinFactionRepIndex                                     =    105;
@@ -2064,6 +2465,31 @@ SET @AllianceHaranirFactionRepIndex                             =   162;
 SET @HordeHaranirFactionRepIndex                                =   163;
 SET @AllianceSkyborneFactionRepIndex                            =   164;
 SET @HordeSkyborneFactionRepIndex                               =   165;
+-- >>> CoA 1.9.9 races (tools/races/coa199_race_modpaks.py) >>> rep
+SET @SethrakFactionRepIndex                                     =   166;
+SET @SurekiFactionRepIndex                                      =   167;
+SET @DreadlordFactionRepIndex                                   =   168;
+SET @TitanFactionRepIndex                                       =   169;
+SET @FungarianFactionRepIndex                                   =   170;
+SET @SaberonFactionRepIndex                                     =   171;
+SET @DrakonidFactionRepIndex                                    =   172;
+SET @SporelingFactionRepIndex                                   =   173;
+SET @StormforgedFactionRepIndex                                 =   174;
+SET @MoargFactionRepIndex                                       =   175;
+SET @NerubianFactionRepIndex                                    =   176;
+SET @LichFactionRepIndex                                        =   177;
+SET @MoguFactionRepIndex                                        =   178;
+SET @LostOneFactionRepIndex                                     =   179;
+SET @DrakkinFactionRepIndex                                     =   180;
+SET @AllianceOrcFactionRepIndex                                 =   181;
+SET @HarpyFactionRepIndex                                       =   182;
+SET @IllidariBloodElfFactionRepIndex                            =   183;
+SET @IllidariNightElfFactionRepIndex                            =   184;
+SET @JinyuFactionRepIndex                                       =   185;
+SET @TwoHeadedOgreFactionRepIndex                               =   186;
+SET @GrummleFactionRepIndex                                     =   187;
+SET @EluneChosenFactionRepIndex                                 =   188;
+-- <<< CoA 1.9.9 races <<< rep
 
 -- Achievements
 SET @KnowThyEnemyAlliance                                      =     246;
@@ -2131,6 +2557,31 @@ SET @AllianceHaranirAchievement                                 =   1534;
 SET @HordeHaranirAchievement                                    =   1543; -- 1535-1542 are taken
 SET @AllianceSkyborneAchievement                                =   1551; -- 1544-1550 are taken
 SET @HordeSkyborneAchievement                                   =   1553; -- 1552 is taken
+-- >>> CoA 1.9.9 races (tools/races/coa199_race_modpaks.py) >>> achievements
+SET @SethrakAchievement                                         =   1554;
+SET @SurekiAchievement                                          =   1555;
+SET @DreadlordAchievement                                       =   1562;
+SET @TitanAchievement                                           =   1564;
+SET @FungarianAchievement                                       =   1565;
+SET @SaberonAchievement                                         =   1566;
+SET @DrakonidAchievement                                        =   1567;
+SET @SporelingAchievement                                       =   1568;
+SET @StormforgedAchievement                                     =   1569;
+SET @MoargAchievement                                           =   1570;
+SET @NerubianAchievement                                        =   1571;
+SET @LichAchievement                                            =   1572;
+SET @MoguAchievement                                            =   1573;
+SET @LostOneAchievement                                         =   1574;
+SET @DrakkinAchievement                                         =   1575;
+SET @AllianceOrcAchievement                                     =   1577;
+SET @HarpyAchievement                                           =   1578;
+SET @IllidariBloodElfAchievement                                =   1579;
+SET @IllidariNightElfAchievement                                =   1580;
+SET @JinyuAchievement                                           =   1581;
+SET @TwoHeadedOgreAchievement                                   =   1582;
+SET @GrummleAchievement                                         =   1583;
+SET @EluneChosenAchievement                                     =   1584;
+-- <<< CoA 1.9.9 races <<< achievements
 
 SET @Level80AchievementDescriptionenUS                         = 'Level to 80';
 SET @Level80AchievementDescriptionkoKR                         = '80 레벨';
@@ -2394,6 +2845,100 @@ SET @HordeSkyborneCriteria1                                     =   19442; -- Ac
 SET @HordeSkyborneCriteria2                                     =   19443; -- Achievement 2422: Shake Your Bunny-Maker
 SET @HordeSkyborneCriteria3                                     =   19444; -- Achievement 291: Check Your Head
 SET @HordeSkyborneCriteria4                                     =   19445; -- @HordeSkyborneAchievement: Realm First! Level 80 Skyborne
+-- >>> CoA 1.9.9 races (tools/races/coa199_race_modpaks.py) >>> criteria
+SET @SethrakCriteria1                                           =   19446; -- Achievement 246: Know Thy Enemy
+SET @SethrakCriteria2                                           =   19447; -- Achievement 2422: Shake Your Bunny-Maker
+SET @SethrakCriteria3                                           =   19448; -- Achievement 291: Check Your Head
+SET @SethrakCriteria4                                           =   19449; -- @SethrakAchievement: Realm First! Level 80 Sethrak
+SET @SurekiCriteria1                                            =   19450; -- Achievement 246: Know Thy Enemy
+SET @SurekiCriteria2                                            =   19451; -- Achievement 2422: Shake Your Bunny-Maker
+SET @SurekiCriteria3                                            =   19452; -- Achievement 291: Check Your Head
+SET @SurekiCriteria4                                            =   19453; -- @SurekiAchievement: Realm First! Level 80 Sureki
+SET @DreadlordCriteria1                                         =   19454; -- Achievement 1005: Know Thy Enemy
+SET @DreadlordCriteria2                                         =   19455; -- Achievement 2422: Shake Your Bunny-Maker
+SET @DreadlordCriteria3                                         =   19456; -- Achievement 291: Check Your Head
+SET @DreadlordCriteria4                                         =   19457; -- @DreadlordAchievement: Realm First! Level 80 Dreadlord
+SET @TitanCriteria1                                             =   19458; -- Achievement 246: Know Thy Enemy
+SET @TitanCriteria2                                             =   19459; -- Achievement 2422: Shake Your Bunny-Maker
+SET @TitanCriteria3                                             =   19460; -- Achievement 291: Check Your Head
+SET @TitanCriteria4                                             =   19461; -- @TitanAchievement: Realm First! Level 80 Titan
+SET @FungarianCriteria1                                         =   19462; -- Achievement 246: Know Thy Enemy
+SET @FungarianCriteria2                                         =   19463; -- Achievement 2422: Shake Your Bunny-Maker
+SET @FungarianCriteria3                                         =   19464; -- Achievement 291: Check Your Head
+SET @FungarianCriteria4                                         =   19465; -- @FungarianAchievement: Realm First! Level 80 Fungarian
+SET @SaberonCriteria1                                           =   19466; -- Achievement 246: Know Thy Enemy
+SET @SaberonCriteria2                                           =   19467; -- Achievement 2422: Shake Your Bunny-Maker
+SET @SaberonCriteria3                                           =   19468; -- Achievement 291: Check Your Head
+SET @SaberonCriteria4                                           =   19469; -- @SaberonAchievement: Realm First! Level 80 Saberon
+SET @DrakonidCriteria1                                          =   19470; -- Achievement 1005: Know Thy Enemy
+SET @DrakonidCriteria2                                          =   19471; -- Achievement 2422: Shake Your Bunny-Maker
+SET @DrakonidCriteria3                                          =   19472; -- Achievement 291: Check Your Head
+SET @DrakonidCriteria4                                          =   19473; -- @DrakonidAchievement: Realm First! Level 80 Drakonid
+SET @SporelingCriteria1                                         =   19474; -- Achievement 246: Know Thy Enemy
+SET @SporelingCriteria2                                         =   19475; -- Achievement 2422: Shake Your Bunny-Maker
+SET @SporelingCriteria3                                         =   19476; -- Achievement 291: Check Your Head
+SET @SporelingCriteria4                                         =   19477; -- @SporelingAchievement: Realm First! Level 80 Sporeling
+SET @StormforgedCriteria1                                       =   19478; -- Achievement 246: Know Thy Enemy
+SET @StormforgedCriteria2                                       =   19479; -- Achievement 2422: Shake Your Bunny-Maker
+SET @StormforgedCriteria3                                       =   19480; -- Achievement 291: Check Your Head
+SET @StormforgedCriteria4                                       =   19481; -- @StormforgedAchievement: Realm First! Level 80 Stormforged
+SET @MoargCriteria1                                             =   19482; -- Achievement 1005: Know Thy Enemy
+SET @MoargCriteria2                                             =   19483; -- Achievement 2422: Shake Your Bunny-Maker
+SET @MoargCriteria3                                             =   19484; -- Achievement 291: Check Your Head
+SET @MoargCriteria4                                             =   19485; -- @MoargAchievement: Realm First! Level 80 Mo'arg
+SET @NerubianCriteria1                                          =   19486; -- Achievement 1005: Know Thy Enemy
+SET @NerubianCriteria2                                          =   19487; -- Achievement 2422: Shake Your Bunny-Maker
+SET @NerubianCriteria3                                          =   19488; -- Achievement 291: Check Your Head
+SET @NerubianCriteria4                                          =   19489; -- @NerubianAchievement: Realm First! Level 80 Nerubian
+SET @LichCriteria1                                              =   19490; -- Achievement 1005: Know Thy Enemy
+SET @LichCriteria2                                              =   19491; -- Achievement 2422: Shake Your Bunny-Maker
+SET @LichCriteria3                                              =   19492; -- Achievement 291: Check Your Head
+SET @LichCriteria4                                              =   19493; -- @LichAchievement: Realm First! Level 80 Lich
+SET @MoguCriteria1                                              =   19494; -- Achievement 246: Know Thy Enemy
+SET @MoguCriteria2                                              =   19495; -- Achievement 2422: Shake Your Bunny-Maker
+SET @MoguCriteria3                                              =   19496; -- Achievement 291: Check Your Head
+SET @MoguCriteria4                                              =   19497; -- @MoguAchievement: Realm First! Level 80 Mogu
+SET @LostOneCriteria1                                           =   19498; -- Achievement 246: Know Thy Enemy
+SET @LostOneCriteria2                                           =   19499; -- Achievement 2422: Shake Your Bunny-Maker
+SET @LostOneCriteria3                                           =   19500; -- Achievement 291: Check Your Head
+SET @LostOneCriteria4                                           =   19501; -- @LostOneAchievement: Realm First! Level 80 Lost One
+SET @DrakkinCriteria1                                           =   19502; -- Achievement 246: Know Thy Enemy
+SET @DrakkinCriteria2                                           =   19503; -- Achievement 2422: Shake Your Bunny-Maker
+SET @DrakkinCriteria3                                           =   19504; -- Achievement 291: Check Your Head
+SET @DrakkinCriteria4                                           =   19505; -- @DrakkinAchievement: Realm First! Level 80 Drakkin
+SET @AllianceOrcCriteria1                                       =   19506; -- Achievement 246: Know Thy Enemy
+SET @AllianceOrcCriteria2                                       =   19507; -- Achievement 2422: Shake Your Bunny-Maker
+SET @AllianceOrcCriteria3                                       =   19508; -- Achievement 291: Check Your Head
+SET @AllianceOrcCriteria4                                       =   19509; -- @AllianceOrcAchievement: Realm First! Level 80 Orc
+SET @HarpyCriteria1                                             =   19510; -- Achievement 1005: Know Thy Enemy
+SET @HarpyCriteria2                                             =   19511; -- Achievement 2422: Shake Your Bunny-Maker
+SET @HarpyCriteria3                                             =   19512; -- Achievement 291: Check Your Head
+SET @HarpyCriteria4                                             =   19513; -- @HarpyAchievement: Realm First! Level 80 Harpy
+SET @IllidariBloodElfCriteria1                                  =   19514; -- Achievement 1005: Know Thy Enemy
+SET @IllidariBloodElfCriteria2                                  =   19515; -- Achievement 2422: Shake Your Bunny-Maker
+SET @IllidariBloodElfCriteria3                                  =   19516; -- Achievement 291: Check Your Head
+SET @IllidariBloodElfCriteria4                                  =   19517; -- @IllidariBloodElfAchievement: Realm First! Level 80 Illidari Blood Elf
+SET @IllidariNightElfCriteria1                                  =   19518; -- Achievement 246: Know Thy Enemy
+SET @IllidariNightElfCriteria2                                  =   19519; -- Achievement 2422: Shake Your Bunny-Maker
+SET @IllidariNightElfCriteria3                                  =   19520; -- Achievement 291: Check Your Head
+SET @IllidariNightElfCriteria4                                  =   19521; -- @IllidariNightElfAchievement: Realm First! Level 80 Illidari Night Elf
+SET @JinyuCriteria1                                             =   19522; -- Achievement 246: Know Thy Enemy
+SET @JinyuCriteria2                                             =   19523; -- Achievement 2422: Shake Your Bunny-Maker
+SET @JinyuCriteria3                                             =   19524; -- Achievement 291: Check Your Head
+SET @JinyuCriteria4                                             =   19525; -- @JinyuAchievement: Realm First! Level 80 Jinyu
+SET @TwoHeadedOgreCriteria1                                     =   19526; -- Achievement 1005: Know Thy Enemy
+SET @TwoHeadedOgreCriteria2                                     =   19527; -- Achievement 2422: Shake Your Bunny-Maker
+SET @TwoHeadedOgreCriteria3                                     =   19528; -- Achievement 291: Check Your Head
+SET @TwoHeadedOgreCriteria4                                     =   19529; -- @TwoHeadedOgreAchievement: Realm First! Level 80 Two-Headed Ogre
+SET @GrummleCriteria1                                           =   19530; -- Achievement 246: Know Thy Enemy
+SET @GrummleCriteria2                                           =   19531; -- Achievement 2422: Shake Your Bunny-Maker
+SET @GrummleCriteria3                                           =   19532; -- Achievement 291: Check Your Head
+SET @GrummleCriteria4                                           =   19533; -- @GrummleAchievement: Realm First! Level 80 Grummle
+SET @EluneChosenCriteria1                                       =   19534; -- Achievement 246: Know Thy Enemy
+SET @EluneChosenCriteria2                                       =   19535; -- Achievement 2422: Shake Your Bunny-Maker
+SET @EluneChosenCriteria3                                       =   19536; -- Achievement 291: Check Your Head
+SET @EluneChosenCriteria4                                       =   19537; -- @EluneChosenAchievement: Realm First! Level 80 Elune's Chosen
+-- <<< CoA 1.9.9 races <<< criteria
 
 -- Retail voices (tools/races/retail_voices.py): CreatureSoundData rows of the races it gives retail voices
 SET @AlliancePandarenMaleSoundData                              =   3201;
@@ -2511,6 +3056,16 @@ SET @DraeneiFireTotem                                          =       19074;
 SET @DraeneiEarthTotem                                         =       19073;
 SET @DraeneiWaterTotem                                         =       19075;
 SET @DraeneiAirTotem                                           =       19071;
+
+-- Goblin totems (F-023; Cataclysm's display and model ids)
+SET @GoblinFireTotem                                           =       30783;
+SET @GoblinEarthTotem                                          =       30782;
+SET @GoblinWaterTotem                                          =       30784;
+SET @GoblinAirTotem                                            =       30781;
+SET @GoblinFireTotemModel                                      =        3326;
+SET @GoblinEarthTotemModel                                     =        3330;
+SET @GoblinWaterTotemModel                                     =        3331;
+SET @GoblinAirTotemModel                                       =        3329;
 
 -- Default totems Alliance
 SET @AllianceFireTotem                                         =       @DwarfFireTotem;
@@ -3840,6 +4395,80 @@ SET @CoAHordeDracthyrRacial1                                   =    14000581; --
 SET @CoAHordeDracthyrRacial2                                   =    14000582; -- Soar (CoA 14000582)
 SET @CoAHordeDracthyrRacial3                                   =    14000583; -- Draconic Mind (CoA 14000583)
 SET @CoAHordeDracthyrRacial4                                   =    14000584; -- Scales of the Aspects (CoA 14000584)
+SET @CoASethrakRacial1                                         =    14000821; -- Serpent's Escape (CoA 14000821)
+SET @CoASethrakRacial2                                         =    14000822; -- Venom Blood (CoA 14000822)
+SET @CoASethrakRacial3                                         =    14000823; -- Desert Scales (CoA 14000823)
+SET @CoASethrakRacial4                                         =    14000824; -- Coiled Strength (CoA 14000824)
+SET @CoASurekiRacial1                                          =    15000861; -- Scholar of the Empire (CoA 15000861)
+SET @CoASurekiRacial2                                          =    15000862; -- Chitin Plating (CoA 15000862)
+SET @CoASurekiRacial3                                          =    15000863; -- Spinner's Poise (CoA 15000863)
+SET @CoASurekiRacial4                                          =    15000864; -- Silkbind (CoA 15000864)
+SET @CoADreadlordRacial1                                       =    15000891; -- Fel-Touched (CoA 15000891)
+SET @CoADreadlordRacial2                                       =    15000892; -- Nathrezim Might (CoA 15000892)
+SET @CoADreadlordRacial3                                       =    15000893; -- Vampiric Vigor (CoA 15000893)
+SET @CoADreadlordRacial4                                       =    15000894; -- Dread Presence (CoA 15000894)
+SET @CoATitanRacial1                                           =    15000911; -- Keeper's Fortitude (CoA 15000911)
+SET @CoATitanRacial2                                           =    15000912; -- Order Unyielding (CoA 15000912)
+SET @CoATitanRacial3                                           =    15000913; -- Titan-forged Might (CoA 15000913)
+SET @CoATitanRacial4                                           =    15000914; -- Aegis of the Keepers (CoA 15000914)
+SET @CoAFungarianRacial1                                       =    15000931; -- Mycelial Hide (CoA 15000931)
+SET @CoAFungarianRacial2                                       =    15000932; -- Network of Minds (CoA 15000932)
+SET @CoAFungarianRacial3                                       =    15000933; -- Rooted Resilience (CoA 15000933)
+SET @CoAFungarianRacial4                                       =    15000934; -- Sporebloom Circle (CoA 15000934)
+SET @CoASaberonRacial1                                         =    14000971; -- Pounce (CoA 14000971)
+SET @CoASaberonRacial2                                         =    14000972; -- Feline Grace (CoA 14000972)
+SET @CoASaberonRacial3                                         =    14000973; -- Predator (CoA 14000973)
+SET @CoASaberonRacial4                                         =    14000974; -- Shadow Prowl (CoA 14000974)
+SET @CoASporelingRacial1                                       =    15001111; -- Spore-Blooded (CoA 15001111)
+SET @CoASporelingRacial2                                       =    15001112; -- Quick Spores (CoA 15001112)
+SET @CoASporelingRacial3                                       =    15001113; -- Mycelial Mind (CoA 15001113)
+SET @CoASporelingRacial4                                       =    15001114; -- Spore Burst (CoA 15001114)
+SET @CoAStormforgedRacial1                                     =    15001141; -- Stormborn (CoA 15001141)
+SET @CoAStormforgedRacial2                                     =    15001142; -- Vrykul Hide (CoA 15001142)
+SET @CoAStormforgedRacial3                                     =    15001143; -- Longship Stride (CoA 15001143)
+SET @CoAStormforgedRacial4                                     =    15001144; -- Tempest Call (CoA 15001144)
+SET @CoAMoargRacial1                                           =    15001191; -- Felforged Plating (CoA 15001191)
+SET @CoAMoargRacial2                                           =    15001192; -- Tinker's Mind (CoA 15001192)
+SET @CoAMoargRacial3                                           =    15001193; -- Overclocked Legs (CoA 15001193)
+SET @CoAMoargRacial4                                           =    15001194; -- Felfire Barrage (CoA 15001194)
+SET @CoANerubianRacial1                                        =    15001201; -- Ancient Chitin (CoA 15001201)
+SET @CoANerubianRacial2                                        =    15001202; -- Burrowed Reflexes (CoA 15001202)
+SET @CoANerubianRacial3                                        =    15001203; -- Undying Empire (CoA 15001203)
+SET @CoANerubianRacial4                                        =    15001204; -- Carapace Slide (CoA 15001204)
+SET @CoALichRacial1                                            =    15001221; -- Necrotic Aura (CoA 15001221)
+SET @CoALichRacial2                                            =    15001222; -- Arcane Scholar (CoA 15001222)
+SET @CoALichRacial3                                            =    15001223; -- Deathless Resolve (CoA 15001223)
+SET @CoALichRacial4                                            =    15001224; -- Necrotic Ward (CoA 15001224)
+SET @CoAMoguRacial1                                            =    15001231; -- Stoneskin (CoA 15001231)
+SET @CoAMoguRacial2                                            =    15001232; -- Thunder King's Might (CoA 15001232)
+SET @CoAMoguRacial3                                            =    15001233; -- Pride of the Mogu (CoA 15001233)
+SET @CoAMoguRacial4                                            =    15001234; -- Stonebreaker Shockwave (CoA 15001234)
+SET @CoALostOneRacial1                                         =    15001251; -- Lost to the Void (CoA 15001251)
+SET @CoALostOneRacial2                                         =    15001252; -- Spectral Pace (CoA 15001252)
+SET @CoALostOneRacial3                                         =    15001253; -- Echo of the Light (CoA 15001253)
+SET @CoALostOneRacial4                                         =    15001254; -- Ghostly Dispersion (CoA 15001254)
+SET @CoAHarpyRacial1                                           =    14000561; -- Wing Gust (CoA 14000561)
+SET @CoAHarpyRacial2                                           =    14000562; -- Screech (CoA 14000562)
+SET @CoAHarpyRacial3                                           =    14000563; -- Swift Talons (CoA 14000563)
+SET @CoAHarpyRacial4                                           =    14000564; -- Keen Eyes (CoA 14000564)
+SET @CoAIllidariNightElfRacial1                                =    14000611; -- Mana Break (CoA 14000611)
+SET @CoAIllidariNightElfRacial2                                =    14000612; -- Illidari Shadows (CoA 14000612)
+SET @CoAIllidariNightElfRacial3                                =    14000613; -- Demonbane (CoA 14000613)
+SET @CoAIllidariNightElfRacial4                                =    14000614; -- Demonic Senses (CoA 14000614)
+SET @CoAJinyuRacial1                                           =    14000781; -- Waterspeaker's Blessing (CoA 14000781)
+SET @CoAJinyuRacial2                                           =    14000782; -- Riptide Escape (CoA 14000782)
+SET @CoAJinyuRacial3                                           =    14000783; -- Gift of the River (CoA 14000783)
+SET @CoAJinyuRacial4                                           =    14000784; -- Cold Currents (CoA 14000784)
+SET @CoAGrummleRacial1                                         =    14001031; -- Pack Toss (CoA 14001031)
+SET @CoAGrummleRacial2                                         =    14001032; -- Trail Snack (CoA 14001032)
+SET @CoAGrummleRacial3                                         =    14001033; -- Lucky Foot (CoA 14001033)
+SET @CoAGrummleRacial4                                         =    14001034; -- Heavy Pack (CoA 14001034)
+SET @CoAEluneChosenRacial1                                     =    14001211; -- Moonlit Ward (CoA 14001211)
+SET @CoAEluneChosenRacial2                                     =    14001212; -- Starlit Stride (CoA 14001212)
+SET @CoAEluneChosenRacial3                                     =    14001213; -- Veil of Elune (CoA 14001213)
+SET @CoAEluneChosenRacial4                                     =    14001214; -- Moonlit Resolve (CoA 14001214)
+SET @CoAEluneChosenRacial5                                     =    14001215; -- Elune's Embrace (CoA 14001215)
+SET @CoAEluneChosenRacial6                                     =    15001184; -- Moonlit Veil (CoA 15001184)
 SET @CoAZandalariTrollSkillLineAbility1                        =    31600; -- Embrace of the Loa
 SET @CoAZandalariTrollSkillLineAbility2                        =    31601; -- Pterrordax Swoop
 SET @CoAZandalariTrollSkillLineAbility3                        =    31602; -- City of Gold
@@ -4020,6 +4649,88 @@ SET @CoAHordeDracthyrSkillLineAbility1                         =    31776; -- Wi
 SET @CoAHordeDracthyrSkillLineAbility2                         =    31777; -- Soar
 SET @CoAHordeDracthyrSkillLineAbility3                         =    31778; -- Draconic Mind
 SET @CoAHordeDracthyrSkillLineAbility4                         =    31779; -- Scales of the Aspects
+SET @CoASethrakSkillLineAbility1                               =    31780; -- Serpent's Escape
+SET @CoASethrakSkillLineAbility2                               =    31781; -- Venom Blood
+SET @CoASethrakSkillLineAbility3                               =    31782; -- Desert Scales
+SET @CoASethrakSkillLineAbility4                               =    31783; -- Coiled Strength
+SET @CoASurekiSkillLineAbility1                                =    31784; -- Scholar of the Empire
+SET @CoASurekiSkillLineAbility2                                =    31785; -- Chitin Plating
+SET @CoASurekiSkillLineAbility3                                =    31786; -- Spinner's Poise
+SET @CoASurekiSkillLineAbility4                                =    31787; -- Silkbind
+SET @CoADreadlordSkillLineAbility1                             =    31788; -- Fel-Touched
+SET @CoADreadlordSkillLineAbility2                             =    31789; -- Nathrezim Might
+SET @CoADreadlordSkillLineAbility3                             =    31790; -- Vampiric Vigor
+SET @CoADreadlordSkillLineAbility4                             =    31791; -- Dread Presence
+SET @CoATitanSkillLineAbility1                                 =    31792; -- Keeper's Fortitude
+SET @CoATitanSkillLineAbility2                                 =    31793; -- Order Unyielding
+SET @CoATitanSkillLineAbility3                                 =    31794; -- Titan-forged Might
+SET @CoATitanSkillLineAbility4                                 =    31795; -- Aegis of the Keepers
+SET @CoAFungarianSkillLineAbility1                             =    31796; -- Mycelial Hide
+SET @CoAFungarianSkillLineAbility2                             =    31797; -- Network of Minds
+SET @CoAFungarianSkillLineAbility3                             =    31798; -- Rooted Resilience
+SET @CoAFungarianSkillLineAbility4                             =    31799; -- Sporebloom Circle
+SET @CoASaberonSkillLineAbility1                               =    31800; -- Pounce
+SET @CoASaberonSkillLineAbility2                               =    31801; -- Feline Grace
+SET @CoASaberonSkillLineAbility3                               =    31802; -- Predator
+SET @CoASaberonSkillLineAbility4                               =    31803; -- Shadow Prowl
+SET @CoASporelingSkillLineAbility1                             =    31804; -- Spore-Blooded
+SET @CoASporelingSkillLineAbility2                             =    31805; -- Quick Spores
+SET @CoASporelingSkillLineAbility3                             =    31806; -- Mycelial Mind
+SET @CoASporelingSkillLineAbility4                             =    31807; -- Spore Burst
+SET @CoAStormforgedSkillLineAbility1                           =    31808; -- Stormborn
+SET @CoAStormforgedSkillLineAbility2                           =    31809; -- Vrykul Hide
+SET @CoAStormforgedSkillLineAbility3                           =    31810; -- Longship Stride
+SET @CoAStormforgedSkillLineAbility4                           =    31811; -- Tempest Call
+SET @CoAMoargSkillLineAbility1                                 =    31812; -- Felforged Plating
+SET @CoAMoargSkillLineAbility2                                 =    31813; -- Tinker's Mind
+SET @CoAMoargSkillLineAbility3                                 =    31814; -- Overclocked Legs
+SET @CoAMoargSkillLineAbility4                                 =    31815; -- Felfire Barrage
+SET @CoANerubianSkillLineAbility1                              =    31816; -- Ancient Chitin
+SET @CoANerubianSkillLineAbility2                              =    31817; -- Burrowed Reflexes
+SET @CoANerubianSkillLineAbility3                              =    31818; -- Undying Empire
+SET @CoANerubianSkillLineAbility4                              =    31819; -- Carapace Slide
+SET @CoALichSkillLineAbility1                                  =    31820; -- Necrotic Aura
+SET @CoALichSkillLineAbility2                                  =    31821; -- Arcane Scholar
+SET @CoALichSkillLineAbility3                                  =    31822; -- Deathless Resolve
+SET @CoALichSkillLineAbility4                                  =    31823; -- Necrotic Ward
+SET @CoAMoguSkillLineAbility1                                  =    31824; -- Stoneskin
+SET @CoAMoguSkillLineAbility2                                  =    31825; -- Thunder King's Might
+SET @CoAMoguSkillLineAbility3                                  =    31826; -- Pride of the Mogu
+SET @CoAMoguSkillLineAbility4                                  =    31827; -- Stonebreaker Shockwave
+SET @CoALostOneSkillLineAbility1                               =    31828; -- Lost to the Void
+SET @CoALostOneSkillLineAbility2                               =    31829; -- Spectral Pace
+SET @CoALostOneSkillLineAbility3                               =    31830; -- Echo of the Light
+SET @CoALostOneSkillLineAbility4                               =    31831; -- Ghostly Dispersion
+SET @CoAHarpySkillLineAbility1                                 =    31832; -- Wing Gust
+SET @CoAHarpySkillLineAbility2                                 =    31833; -- Screech
+SET @CoAHarpySkillLineAbility3                                 =    31834; -- Swift Talons
+SET @CoAHarpySkillLineAbility4                                 =    31835; -- Keen Eyes
+SET @CoAIllidariNightElfSkillLineAbility1                      =    31836; -- Mana Break
+SET @CoAIllidariNightElfSkillLineAbility2                      =    31837; -- Illidari Shadows
+SET @CoAIllidariNightElfSkillLineAbility3                      =    31838; -- Demonbane
+SET @CoAIllidariNightElfSkillLineAbility4                      =    31839; -- Demonic Senses
+SET @CoAJinyuSkillLineAbility1                                 =    31840; -- Waterspeaker's Blessing
+SET @CoAJinyuSkillLineAbility2                                 =    31841; -- Riptide Escape
+SET @CoAJinyuSkillLineAbility3                                 =    31842; -- Gift of the River
+SET @CoAJinyuSkillLineAbility4                                 =    31843; -- Cold Currents
+SET @CoAGrummleSkillLineAbility1                               =    31844; -- Pack Toss
+SET @CoAGrummleSkillLineAbility2                               =    31845; -- Trail Snack
+SET @CoAGrummleSkillLineAbility3                               =    31846; -- Lucky Foot
+SET @CoAGrummleSkillLineAbility4                               =    31847; -- Heavy Pack
+SET @CoAEluneChosenSkillLineAbility1                           =    31848; -- Moonlit Ward
+SET @CoAEluneChosenSkillLineAbility2                           =    31849; -- Starlit Stride
+SET @CoAEluneChosenSkillLineAbility3                           =    31850; -- Veil of Elune
+SET @CoAEluneChosenSkillLineAbility4                           =    31851; -- Moonlit Resolve
+SET @CoAEluneChosenSkillLineAbility5                           =    31852; -- Elune's Embrace
+SET @CoAEluneChosenSkillLineAbility6                           =    31853; -- Moonlit Veil
+SET @CoAIllidariBloodElfSkillLineAbility1                      =    31854; -- Spectral Sight
+SET @CoAIllidariBloodElfSkillLineAbility2                      =    31855; -- Fel Rush
+SET @CoAIllidariBloodElfSkillLineAbility3                      =    31856; -- Demon Hunter's Resolve
+SET @CoAIllidariBloodElfSkillLineAbility4                      =    31857; -- Felblood
+SET @CoATwoHeadedOgreSkillLineAbility1                         =    31858; -- Ogre Slam
+SET @CoATwoHeadedOgreSkillLineAbility2                         =    31859; -- Two Heads Are Better
+SET @CoATwoHeadedOgreSkillLineAbility3                         =    31860; -- Thick Skull
+SET @CoATwoHeadedOgreSkillLineAbility4                         =    31861; -- Club Mastery
 SET @IconCoAAbilityRacialAncestralcall                         =     4400; -- Interface\Icons\ability_racial_ancestralcall
 SET @IconCoAAbilityRacialBestdealsanywhere                     =     4401; -- Interface\Icons\ability_racial_bestdealsanywhere
 SET @IconCoAAbilityRacialBetterlivingthroughchemistry          =     4402; -- Interface\Icons\ability_racial_betterlivingthroughchemistry
@@ -4054,7 +4765,8 @@ SET @IconCoAAbilityRacialRocketjump                            =     4430; -- In
 SET @IconCoAAbilityRacialRunningwild                           =     4431; -- Interface\Icons\ability_racial_runningwild
 SET @IconCoAAbilityRacialSpatialrift                           =     4432; -- Interface\Icons\ability_racial_spatialrift
 SET @IconCoAAbilityRacialTimeismoney                           =     4433; -- Interface\Icons\ability_racial_timeismoney
-SET @IconCoAAbilityWorgenDarkflight                            =     4434; -- Interface\Icons\ability_worgen_darkflight
+SET @IconCoAAbilityRacialViciousness                           =     4434; -- Interface\Icons\ability_racial_viciousness
+SET @IconCoAAbilityWorgenDarkflight                            =     4435; -- Interface\Icons\ability_worgen_darkflight
 -- <<< CoA Custom 1.9 racials <<<
 
 -- >>> Aetheria racials (tools/races/aetheria_racials.py) >>>

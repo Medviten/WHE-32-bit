@@ -48,14 +48,23 @@ fi
 # true for a one-off run without editing build-dbc.conf.
 SKIP_DBC_BUILD="${SKIP_DBC_BUILD:-false}"
 
+# Config-file default; --force-rebuild on the command line overrides this
+# to true. When false, an extra SQL database that is reset from a dump is
+# only rebuilt if its inputs changed since its last successful build (see
+# apply_extra_sql_database).
+FORCE_REBUILD="${FORCE_REBUILD:-false}"
+
 for arg in "$@"; do
     case "$arg" in
         --skip-dbc)
             SKIP_DBC_BUILD=true
             ;;
+        --force-rebuild)
+            FORCE_REBUILD=true
+            ;;
         -h|--help)
             cat << USAGE
-Usage: $(basename "$0") [realm] [--skip-dbc]
+Usage: $(basename "$0") [realm] [--skip-dbc] [--force-rebuild]
 
   realm         Also read build-dbc.<realm>.conf, whose settings override
                 build-dbc.conf's (see deploy-dbc.sh).
@@ -65,6 +74,13 @@ Usage: $(basename "$0") [realm] [--skip-dbc]
                 to the extra SQL targets (e.g. worldserver). Useful for
                 quickly testing world-only changes. Same effect as
                 setting SKIP_DBC_BUILD=true in $CONFIG_FILE.
+
+  --force-rebuild
+                Always drop and rebuild extra SQL databases that have a
+                dump in EXTRA_SQL_DUMPS. Without it, such a database is
+                skipped when nothing that feeds it changed since its last
+                successful build. Same effect as setting
+                FORCE_REBUILD=true in $CONFIG_FILE.
 
 Patches for AzerothCore, mod-playerbots, the client etc. are combined by
 build-patch.sh instead.
@@ -169,6 +185,17 @@ ORIGINAL_TRS="${ORIGINAL_TRS:-}"
 # patch (e.g. Open Azeroth's). deploy-dbc.sh copies it to the client's
 # Textures\Minimap.
 MINIMAP_TRS="${MINIMAP_TRS:-$SERVER_DBC/md5translate.trs}"
+
+# Where the names of this build's modpaks are written, one per line in
+# manifest order. deploy-dbc.sh reads it to copy those modpaks' client files
+# (WHE-common's modpaks/<name>/) into the realm's client patch.
+MODPAK_LIST="${MODPAK_LIST:-$SERVER_DBC/modpaks.txt}"
+
+# Where the world DB's quests, creatures and gameobjects are exported for the
+# Questie-X-WHE addon (tools/questie/questie_world.sql, next to $MODPAKS; needs
+# WORLD_DATABASE and the 256-bit quest_template). deploy-dbc.sh fetches it and
+# builds the addon. Set it empty to skip the export.
+QUESTIE_WORLD_TSV="${QUESTIE_WORLD_TSV-$SERVER_DBC/questie_world.tsv}"
 
 # Optional: apply extra per-modpak SQL to additional databases (e.g. your
 # worldserver DB), using the same single-connection + config.sql approach
@@ -338,6 +365,27 @@ find_original_dbc() {
     return 1
 }
 
+# The DBC file a table exports to: its original DBC, or, for a table 3.3.5a
+# lacks (one a modpak's dbc/ SQL creates, e.g. F-150's research tables),
+# the "file" of its DBCTool meta (in the meta folder of $DBCTOOL/config.json).
+find_dbc_file() {
+    local table="$1" meta_dir meta file
+
+    find_original_dbc "$table" 2>/dev/null && return 0
+
+    meta_dir="$(sed -n 's/.*"meta"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$DBCTOOL/config.json" 2>/dev/null)"
+    [[ "$meta_dir" == /* ]] || meta_dir="$DBCTOOL/${meta_dir:-meta}"
+    meta="$meta_dir/$(normalize_name "$table").meta.json"
+    file="$(sed -n 's/.*"file"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$meta" 2>/dev/null)"
+    if [[ -n "$file" ]]; then
+        printf '%s\n' "$file"
+        return 0
+    fi
+
+    echo "ERROR: Could not find an original DBC or DBCTool meta for table '$table'." >&2
+    return 1
+}
+
 # Extract table names affected by a SQL file, by scanning its contents for
 # DELETE FROM `x`, INSERT INTO `y`, and UPDATE `z` statements (case
 # insensitive). Handles an optional `schema`.`table` qualifier by always
@@ -445,6 +493,43 @@ apply_db_placeholders() {
     else
         sed "s/$DBC_DB_PLACEHOLDER/$DBC_DATABASE/g" "$file"
     fi
+}
+
+# Splits multi-row INSERT ... VALUES statements (a header line ending in
+# VALUES, one row per line) into statements of MAX_INSERT_ROWS rows. Same
+# rows in the same order, so ids numbered with `@id := @id + 1` don't change;
+# but MySQL 8 slows down far more than linearly on such a statement:
+# 88,000 rows took 238 s in one statement and 2.3 s in 1000-row ones.
+# Statements with anything after the last row (ON DUPLICATE KEY UPDATE, ...)
+# are left whole. Reads stdin, writes stdout.
+split_long_inserts() {
+    awk -v max="${MAX_INSERT_ROWS:-1000}" '
+        function flush(   i, n, rows, line) {
+            if (buf[k] !~ /\);[[:space:]]*$/ || toupper(buf[k]) ~ /ON DUPLICATE KEY/) {
+                for (i = 1; i <= k; i++) print buf[i]
+                k = 0
+                return
+            }
+            rows = 0
+            for (i = 2; i <= k; i++) if (buf[i] ~ /^[[:space:]]*\(/) rows++
+            n = 0
+            print buf[1]
+            for (i = 2; i <= k; i++) {
+                line = buf[i]
+                if (line ~ /^[[:space:]]*\(/ && ++n % max == 0 && n < rows && line ~ /\),[[:space:]]*$/) {
+                    sub(/,[[:space:]]*$/, ";", line)
+                    print line
+                    print buf[1]
+                    continue
+                }
+                print line
+            }
+            k = 0
+        }
+        k > 0 { buf[++k] = $0; if ($0 ~ /;[[:space:]]*$/) flush(); next }
+        /^INSERT INTO .*VALUES[[:space:]]*$/ { k = 1; buf[1] = $0; next }
+        { print }
+        END { for (i = 1; i <= k; i++) print buf[i] }'
 }
 
 # Extracts every variable name assigned in $1, whether via a top-level
@@ -626,17 +711,26 @@ apply_sql_file_list() {
         CURRENT_SQL_FILE="$TMP_DIR/apply-$label-$(printf '%03d' "$file_index")-$(basename "$file")"
         : > "$CURRENT_SQL_FILE"
 
+        # Only the snapshot lines for variables the file names: the snapshot
+        # holds literal values, so the others can't change what it does, and
+        # sending all of them (tens of thousands of SETs) before each of
+        # thousands of files made the build grow with modpaks x variables.
+        # MySQL variable names ignore case.
         if [[ -s "$snapshot" ]]; then
+            { grep -o '@[A-Za-z0-9_$]*' -- "$file" || true; } | tr 'A-Z' 'a-z' | sort -u > "$TMP_DIR/used-variables"
             {
                 printf -- '-- ==== %s ====\n' "$snapshot"
-                apply_db_placeholders "$snapshot"
+                awk 'NR == FNR { used[$0] = 1; next }
+                     match($0, /^SET @[A-Za-z0-9_$]+/) { if (tolower(substr($0, 5, RLENGTH - 4)) in used) print; next }
+                     { print }' "$TMP_DIR/used-variables" "$snapshot" > "$TMP_DIR/used-snapshot"
+                apply_db_placeholders "$TMP_DIR/used-snapshot"
                 echo
             } >> "$CURRENT_SQL_FILE"
         fi
 
         {
             printf -- '-- ==== %s ====\n' "$file"
-            apply_db_placeholders "$file"
+            apply_db_placeholders "$file" | split_long_inserts
         } >> "$CURRENT_SQL_FILE"
 
         mysql_cmd "$db" < "$CURRENT_SQL_FILE"
@@ -694,6 +788,136 @@ SQL
     echo "  Found ${#target_files[@]} file(s)."
 
     apply_sql_file_list "$db" "$db" "$VARIABLES_SNAPSHOT" "${target_files[@]}"
+}
+
+# Table, created inside each rebuilt extra SQL database, that records the
+# fingerprint of the inputs it was last successfully built from.
+EXTRA_SQL_FINGERPRINT_TABLE="_whe_build_fingerprint"
+
+sha256_of() {
+    sha256sum -- "$1" | cut -d' ' -f1
+}
+
+# Prints CHECKSUM TABLE for every table of the DBC database (except
+# dbctool's own dbc_checksum bookkeeping), so a change in the DBC data that
+# an extra SQL file reads through $DBC_DB_PLACEHOLDER changes the
+# fingerprint too.
+dbc_database_checksum() {
+    local tables=()
+    local table
+    while IFS= read -r table; do
+        [[ "$table" == "dbc_checksum" ]] && continue
+        tables+=("\`$table\`")
+    done < <(mysql_cmd -N -B -e "SELECT table_name FROM information_schema.tables WHERE table_schema = '$DBC_DATABASE' ORDER BY table_name")
+
+    (( ${#tables[@]} > 0 )) || return 0
+
+    local list
+    list="$(IFS=,; printf '%s' "${tables[*]}")"
+    mysql_cmd -N -B "$DBC_DATABASE" -e "CHECKSUM TABLE $list"
+}
+
+# Prints a SHA-256 over everything that determines database $1's contents
+# after its extra SQL targets ran: this script, the database names
+# substituted into placeholders, the variables snapshot, and for each of
+# its targets (in order) the pattern, the dump (by content) and every
+# matching file (path and content, in apply order). If any of those files
+# reads the DBC database, a checksum of the DBC tables is included too.
+compute_extra_sql_fingerprint() {
+    local db="$1"
+    local i file reads_dbc=false
+
+    {
+        printf 'script\t%s\n' "$(sha256_of "${BASH_SOURCE[0]}")"
+        printf 'databases\t%s\t%s\t%s\n' "$db" "$DBC_DATABASE" "$WORLD_DATABASE"
+        printf 'snapshot\t%s\n' "$(sha256_of "$VARIABLES_SNAPSHOT")"
+
+        for i in "${!EXTRA_SQL_DATABASES[@]}"; do
+            [[ "${EXTRA_SQL_DATABASES[$i]}" == "$db" ]] || continue
+
+            printf 'pattern\t%s\n' "${EXTRA_SQL_PATTERNS[$i]}"
+
+            if [[ -n "${EXTRA_SQL_DUMPS[$i]:-}" ]]; then
+                printf 'dump\t%s\t%s\n' "${EXTRA_SQL_DUMPS[$i]}" "$(sha256_of "${EXTRA_SQL_DUMPS[$i]}")"
+            fi
+
+            while IFS= read -r file; do
+                printf 'file\t%s\t%s\n' "${file#"$MODPAKS"/}" "$(sha256_of "$file")"
+                if grep -qF "$DBC_DB_PLACEHOLDER" "$file"; then
+                    reads_dbc=true
+                fi
+            done < <(find_modpak_files "${EXTRA_SQL_PATTERNS[$i]}")
+        done
+
+        if [[ "$reads_dbc" == true ]]; then
+            printf 'dbc\n'
+            dbc_database_checksum
+        fi
+    } | sha256sum | cut -d' ' -f1
+}
+
+# Prints the fingerprint stored in database $1, or nothing if the database
+# or its fingerprint table doesn't exist.
+read_extra_sql_fingerprint() {
+    local db="$1"
+    mysql_cmd -N -B -e "SELECT fingerprint FROM \`$db\`.\`$EXTRA_SQL_FINGERPRINT_TABLE\` LIMIT 1" 2>/dev/null || true
+}
+
+# Runs every extra SQL target of database $1, in configuration order.
+#
+# If any of them resets the database from a dump, the whole database is
+# skipped when the fingerprint of its inputs matches the one stored by its
+# last successful build (unless FORCE_REBUILD is true). The stored
+# fingerprint is removed before rebuilding and only written back after
+# every target succeeded, so a failed or interrupted build is never
+# mistaken for an up-to-date one. Databases without a dump are applied on
+# top of their current state every run, as before.
+apply_extra_sql_database() {
+    local db="$1"
+    local i has_dump=false fingerprint=""
+
+    for i in "${!EXTRA_SQL_DATABASES[@]}"; do
+        if [[ "${EXTRA_SQL_DATABASES[$i]}" == "$db" && -n "${EXTRA_SQL_DUMPS[$i]:-}" ]]; then
+            has_dump=true
+        fi
+    done
+
+    if [[ "$has_dump" == true ]]; then
+        echo
+        echo "Checking whether database '$db' needs rebuilding..."
+
+        fingerprint="$(compute_extra_sql_fingerprint "$db")"
+
+        if [[ "$FORCE_REBUILD" != true && "$fingerprint" == "$(read_extra_sql_fingerprint "$db")" ]]; then
+            echo "  Inputs unchanged since its last successful build; skipping '$db'."
+            echo "  (Run with --force-rebuild to rebuild it anyway.)"
+            return 0
+        fi
+
+        mysql_cmd -e "DROP TABLE IF EXISTS \`$db\`.\`$EXTRA_SQL_FINGERPRINT_TABLE\`" 2>/dev/null || true
+    fi
+
+    for i in "${!EXTRA_SQL_DATABASES[@]}"; do
+        [[ "${EXTRA_SQL_DATABASES[$i]}" == "$db" ]] || continue
+
+        apply_extra_sql_target \
+            "${EXTRA_SQL_DATABASES[$i]}" \
+            "${EXTRA_SQL_PATTERNS[$i]}" \
+            "${EXTRA_SQL_DUMPS[$i]:-}"
+    done
+
+    if [[ "$has_dump" == true ]]; then
+        mysql_cmd "$db" <<SQL
+CREATE TABLE IF NOT EXISTS \`$EXTRA_SQL_FINGERPRINT_TABLE\` (
+    \`fingerprint\` CHAR(64) NOT NULL,
+    \`built_at\` DATETIME NOT NULL
+) ENGINE=InnoDB;
+DELETE FROM \`$EXTRA_SQL_FINGERPRINT_TABLE\`;
+INSERT INTO \`$EXTRA_SQL_FINGERPRINT_TABLE\` VALUES ('$fingerprint', NOW());
+SQL
+        echo
+        echo "  Recorded build fingerprint for '$db'."
+    fi
 }
 
 # Creates the DBC database's md5translate table, which modpaks change from
@@ -780,6 +1004,9 @@ fi
 command -v mysql >/dev/null \
     || { echo "ERROR: mysql command not found." >&2; exit 1; }
 
+command -v sha256sum >/dev/null \
+    || { echo "ERROR: sha256sum command not found." >&2; exit 1; }
+
 ###############################################################################
 # Load modpak manifest (definitive whitelist + processing order)
 ###############################################################################
@@ -798,6 +1025,10 @@ echo "Found ${#MODPAK_DIRS[@]} modpaks in manifest ($MANIFEST_FILE):"
 for dir in "${MODPAK_DIRS[@]}"; do
     echo "  $(basename "$dir")"
 done
+
+for dir in "${MODPAK_DIRS[@]}"; do
+    basename "$dir"
+done > "$MODPAK_LIST"
 
 # Informational only: flag any modpak directories on disk that aren't
 # listed in the manifest, so nothing sits there forgotten by accident.
@@ -935,7 +1166,7 @@ AUX_TABLES_FILE="$TMP_DIR/aux_tables"
 : > "$AUX_TABLES_FILE"
 
 while IFS= read -r table; do
-    if original_dbc="$(find_original_dbc "$table" 2>/dev/null)"; then
+    if original_dbc="$(find_dbc_file "$table" 2>/dev/null)"; then
         printf '%s\n' "$table" >> "$DBC_TABLES_FILE"
     else
         printf '%s\n' "$table" >> "$AUX_TABLES_FILE"
@@ -1015,7 +1246,7 @@ echo
 echo "Checking exported DBCs..."
 
 while IFS= read -r table; do
-    original_dbc="$(find_original_dbc "$table")"
+    original_dbc="$(find_dbc_file "$table")"
     expected_filename="$(basename "$original_dbc")"
     exported="$EXPORT_DIR/$expected_filename"
 
@@ -1064,12 +1295,16 @@ fi # end DBC build (skipped if no DBC SQL files this run)
 # Apply extra SQL targets (optional, independent of the DBC build above)
 ###############################################################################
 
+# Grouped by database, in order of first appearance, so the rebuild check
+# covers every target that feeds the same database.
 if (( ${#EXTRA_SQL_DATABASES[@]} > 0 )); then
+    declare -A EXTRA_SQL_DATABASE_DONE=()
     for i in "${!EXTRA_SQL_DATABASES[@]}"; do
-        apply_extra_sql_target \
-            "${EXTRA_SQL_DATABASES[$i]}" \
-            "${EXTRA_SQL_PATTERNS[$i]}" \
-            "${EXTRA_SQL_DUMPS[$i]:-}"
+        db="${EXTRA_SQL_DATABASES[$i]}"
+        [[ -z "${EXTRA_SQL_DATABASE_DONE[$db]:-}" ]] || continue
+        EXTRA_SQL_DATABASE_DONE["$db"]=1
+
+        apply_extra_sql_database "$db"
     done
 fi
 
@@ -1089,8 +1324,21 @@ if [[ -n "$WORLD_DATABASE" ]]; then
     echo "Exporting skin color shapeshift races to $SKIN_COLOR_RACES_CSV..."
 
     # Header line plus one race ID per line (the client skips the header).
-    mysql_cmd -B "$WORLD_DATABASE" -e "SELECT race AS RaceID FROM player_race_template WHERE shapeshift_skin_color = 1 ORDER BY race;" \
+    mysql_cmd -B "$WORLD_DATABASE" -e "SELECT race AS RaceID FROM player_race_template WHERE shapeshift_skin_color = 1 ORDER BY race" \
         > "$SKIN_COLOR_RACES_CSV"
+
+    QUESTIE_WORLD_SQL="$MODPAKS/../tools/questie/questie_world.sql"
+    if [[ -n "$QUESTIE_WORLD_TSV" && -f "$QUESTIE_WORLD_SQL" ]]; then
+        echo "Exporting quests, creatures and gameobjects for Questie-X-WHE to $QUESTIE_WORLD_TSV..."
+        # Non-fatal: the addon is optional, a failed export must not fail the DBC build. A partial file is removed,
+        # so deploy-dbc.sh keeps the addon's previous world data instead of building from it.
+        if ! mysql_cmd -B "$WORLD_DATABASE" < "$QUESTIE_WORLD_SQL" > "$QUESTIE_WORLD_TSV.tmp"; then
+            echo "WARNING: Questie-X-WHE export failed; the addon keeps its previous world data." >&2
+            rm -f -- "$QUESTIE_WORLD_TSV.tmp" "$QUESTIE_WORLD_TSV"
+        else
+            mv -- "$QUESTIE_WORLD_TSV.tmp" "$QUESTIE_WORLD_TSV"
+        fi
+    fi
 else
     echo
     echo "Skipping player_shapeshift_model and skin color races CSV exports: WORLD_DATABASE is not set."

@@ -19,5 +19,4 @@
 - No racial mount
 - Placeholder race icon, racial faction name and description
 - Barber shop styles have generic names
-- No `HelmetGeosetVisData` rows, so hair is not hidden under helmets
-- The race button and strings are only in the 256-bit version's glue files so far
+- Race ID above 64: `HelmetGeosetVisData` has no rows for it, so hair is not hidden under helmets

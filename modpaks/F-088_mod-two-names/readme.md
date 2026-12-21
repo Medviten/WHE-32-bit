@@ -6,14 +6,14 @@
 - No DBC changes and nothing applied by build-dbc.sh, only the patches the module needs and one manual SQL extra
 
 ### Core patch
-`patches/core/name-hooks.patch` adds the `CanNormalizePlayerName` and `OnCheckPlayerName` hooks the module needs to compile. With no handler, the original name checks run. build-patch.sh includes the patch in combined-core.patch while F-088 is in the manifest. The default branch of [azerothcore-wotlk-32-bit](https://github.com/Medviten/azerothcore-wotlk-32-bit) already includes these hooks.
+`patches/core/name-hooks.patch` adds the `CanNormalizePlayerName` and `OnCheckPlayerName` hooks the module needs to compile. With no handler, the original name checks run. build-patch.sh includes the patch in combined-core.patch while F-088 is in the manifest. The default branch of [azerothcore-wotlk-256-bit](https://github.com/Medviten/azerothcore-wotlk-256-bit) already includes these hooks.
 
 `patches/core/whisper-names-with-spaces.patch` handles `/w John Doe hello` typed without quotes, which the client sends as a whisper to `John` saying `Doe hello`. If no `John` is online, the core tries the first words of the message as the rest of the name, up to three words. A player actually named `John` keeps priority.
 
 `patches/core/command-names-with-spaces.patch` does the same for GM commands that take a player name, such as `.appear John Doe` and `.summon John Doe`. Before using the first word alone, the core tries it with up to three following words, longest first, and takes the first name that belongs to a character. Here `John Doe` wins over a player named `John`, since a command has no message text to lose.
 
 ### Client patch
-`patches/client/names-with-spaces.patch` lets the client's name check accept spaces and hyphens, any character set it knows, and names of up to 47 bytes. It applies to wowdecomp as it was before this project's changes; the wowdecomp client already includes it. On a stock `Wow.exe`, use the module's `patch_wow.bat` instead.
+`patches/client/names-with-spaces.patch` lets the client's name check accept spaces and hyphens, any character set it knows, and names of up to 47 bytes. It applies to wowdecomp as it was before this project's changes; [wowdecomp-256-bit](https://github.com/Medviten/wowdecomp-256-bit) already includes it. On a stock `Wow.exe`, use the module's `patch_wow.bat` instead.
 
 ### Interface patch
 Accepting a name with a space doesn't make the client send it. Stock `ChatFrame.lua` shortens a whisper target to its first word unless the full name is on the autocomplete list (friends, guild, group and so on), so `John Doe` becomes `John`.

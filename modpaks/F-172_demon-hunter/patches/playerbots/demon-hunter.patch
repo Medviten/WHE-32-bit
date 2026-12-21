@@ -1,0 +1,9 @@
+diff --git a/src/Bot/Factory/RandomPlayerbotFactory.cpp b/src/Bot/Factory/RandomPlayerbotFactory.cpp
+--- a/src/Bot/Factory/RandomPlayerbotFactory.cpp
++++ b/src/Bot/Factory/RandomPlayerbotFactory.cpp
+@@ -747,1 +747,5 @@
++            // Custom: WHE F-172, the bot AI has no strategies for Demon Hunters yet
++            if (cls == CLASS_DEMON_HUNTER)
++                continue;
++
+             // skip disabled with config classes

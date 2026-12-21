@@ -1,0 +1,94 @@
+diff --git a/WoW/Source/Ui/TalentInfo.cpp b/WoW/Source/Ui/TalentInfo.cpp
+index 0819ef71..ad6c0bcb 100644
+--- a/WoW/Source/Ui/TalentInfo.cpp
++++ b/WoW/Source/Ui/TalentInfo.cpp
+@@ -38,3 +38,3 @@ TSFixedArray<TalentTabInfo*> CGTalentInfo::m_petTabs;
+ // STATIC: 0x00C21030
+-CGTalentGroup_C CGTalentInfo::m_talentGroups[2];
++CGTalentGroup_C CGTalentInfo::m_talentGroups[MAX_TALENT_GROUPS]; // Custom: was [2]
+ 
+@@ -59,3 +59,3 @@ TSFixedArray<TalentTabInfo*> CGTalentInfo_Inspect::m_tabs;
+ // STATIC: 0x00C21138
+-CGTalentGroup_C CGTalentInfo_Inspect::m_talentGroups[2];
++CGTalentGroup_C CGTalentInfo_Inspect::m_talentGroups[MAX_TALENT_GROUPS]; // Custom: was [2]
+ 
+@@ -945,3 +945,5 @@ static void ReadTalentGroups(CDataStore* msg, uint32_t* activeGroup, int32_t* un
+     if (numGroups) {
+-        *numGroups = num;
++        // Custom: no more groups than the array holds, so GetTalentGroup never indexes past it (the stock client trusted
++        // the server's count)
++        *numGroups = num < count ? num : count;
+     }
+@@ -1055,3 +1057,3 @@ void CGTalentInfo::ResetTalentGroups(int32_t pet) {
+ 
+-    for (uint32_t i = 0; i < 2; i++) {
++    for (uint32_t i = 0; i < MAX_TALENT_GROUPS; i++) { // Custom: was 2
+         CGTalentInfo::m_talentGroups[i].Reset();
+@@ -1067,3 +1069,3 @@ void CGTalentInfo::ResetTalentGroups(int32_t pet) {
+ void CGTalentInfo_Inspect::Reset() {
+-    for (uint32_t i = 0; i < 2; i++) {
++    for (uint32_t i = 0; i < MAX_TALENT_GROUPS; i++) { // Custom: was 2
+         CGTalentInfo_Inspect::m_talentGroups[i].Reset();
+@@ -1144,3 +1146,3 @@ void CGTalentInfo::EnterWorld() {
+     CGTalentInfo::m_tabsInitialized = 1;
+-    UpdateTalentGroups(&CGTalentInfo::m_tabs, CGTalentInfo::m_talentGroups, 2, CGTalentInfo::m_activeTalentGroup, CGTalentInfo::m_numTalentGroups, CGTalentInfo::m_unspentTalentPoints);
++    UpdateTalentGroups(&CGTalentInfo::m_tabs, CGTalentInfo::m_talentGroups, MAX_TALENT_GROUPS, CGTalentInfo::m_activeTalentGroup, CGTalentInfo::m_numTalentGroups, CGTalentInfo::m_unspentTalentPoints);
+ }
+@@ -1182,6 +1184,6 @@ void CGTalentInfo::UpdateTalentData(CDataStore* msg) {
+     CGTalentInfo::ResetTalentGroups(0);
+-    ReadTalentGroups(msg, &CGTalentInfo::m_activeTalentGroup, &CGTalentInfo::m_unspentTalentPoints, CGTalentInfo::m_talentGroups, 2, &CGTalentInfo::m_numTalentGroups);
++    ReadTalentGroups(msg, &CGTalentInfo::m_activeTalentGroup, &CGTalentInfo::m_unspentTalentPoints, CGTalentInfo::m_talentGroups, MAX_TALENT_GROUPS, &CGTalentInfo::m_numTalentGroups);
+ 
+     if (CGTalentInfo::m_tabsInitialized) {
+-        UpdateTalentGroups(&CGTalentInfo::m_tabs, CGTalentInfo::m_talentGroups, 2, CGTalentInfo::m_activeTalentGroup, CGTalentInfo::m_numTalentGroups, CGTalentInfo::m_unspentTalentPoints);
++        UpdateTalentGroups(&CGTalentInfo::m_tabs, CGTalentInfo::m_talentGroups, MAX_TALENT_GROUPS, CGTalentInfo::m_activeTalentGroup, CGTalentInfo::m_numTalentGroups, CGTalentInfo::m_unspentTalentPoints);
+     }
+@@ -1230,3 +1232,3 @@ void CGTalentInfo_Inspect::SetInspectTarget(const WOWGUID& guid) {
+         CGTalentInfo_Inspect::m_inspectTarget = guid;
+-        UpdateTalentGroups(&CGTalentInfo_Inspect::m_tabs, CGTalentInfo_Inspect::m_talentGroups, 2, CGTalentInfo_Inspect::m_activeTalentGroup, CGTalentInfo_Inspect::m_numTalentGroups, CGTalentInfo_Inspect::m_unspentTalentPoints);
++        UpdateTalentGroups(&CGTalentInfo_Inspect::m_tabs, CGTalentInfo_Inspect::m_talentGroups, MAX_TALENT_GROUPS, CGTalentInfo_Inspect::m_activeTalentGroup, CGTalentInfo_Inspect::m_numTalentGroups, CGTalentInfo_Inspect::m_unspentTalentPoints);
+     }
+@@ -1242,6 +1244,6 @@ void CGTalentInfo_Inspect::UpdateTalentData(CDataStore* msg) {
+     CGTalentInfo_Inspect::Reset();
+-    ReadTalentGroups(msg, &CGTalentInfo_Inspect::m_activeTalentGroup, &CGTalentInfo_Inspect::m_unspentTalentPoints, CGTalentInfo_Inspect::m_talentGroups, 2, &CGTalentInfo_Inspect::m_numTalentGroups);
++    ReadTalentGroups(msg, &CGTalentInfo_Inspect::m_activeTalentGroup, &CGTalentInfo_Inspect::m_unspentTalentPoints, CGTalentInfo_Inspect::m_talentGroups, MAX_TALENT_GROUPS, &CGTalentInfo_Inspect::m_numTalentGroups);
+ 
+     if (CGTalentInfo_Inspect::m_inspectTarget.m_guid) {
+-        UpdateTalentGroups(&CGTalentInfo_Inspect::m_tabs, CGTalentInfo_Inspect::m_talentGroups, 2, CGTalentInfo_Inspect::m_activeTalentGroup, CGTalentInfo_Inspect::m_numTalentGroups, CGTalentInfo_Inspect::m_unspentTalentPoints);
++        UpdateTalentGroups(&CGTalentInfo_Inspect::m_tabs, CGTalentInfo_Inspect::m_talentGroups, MAX_TALENT_GROUPS, CGTalentInfo_Inspect::m_activeTalentGroup, CGTalentInfo_Inspect::m_numTalentGroups, CGTalentInfo_Inspect::m_unspentTalentPoints);
+     }
+diff --git a/WoW/Source/Ui/TalentInfo.h b/WoW/Source/Ui/TalentInfo.h
+index 54f48987..8f8f395f 100644
+--- a/WoW/Source/Ui/TalentInfo.h
++++ b/WoW/Source/Ui/TalentInfo.h
+@@ -10,2 +10,5 @@ class CDataStore;
+ 
++// Custom: talent groups (specs) the client keeps, was 2 (dual spec); matches the server's MAX_TALENT_SPECS (WHE F-174)
++static constexpr uint32_t MAX_TALENT_GROUPS = 8;
++
+ struct lua_State;
+@@ -87,3 +90,3 @@ class CGTalentInfo {
+     static TSFixedArray<TalentTabInfo*> m_petTabs;
+-    static CGTalentGroup_C m_talentGroups[2];
++    static CGTalentGroup_C m_talentGroups[MAX_TALENT_GROUPS]; // Custom: was [2]
+     static CGTalentGroup_C m_petTalentGroup;
+@@ -129,3 +132,3 @@ class CGTalentInfo_Inspect {
+     static TSFixedArray<TalentTabInfo*> m_tabs;
+-    static CGTalentGroup_C m_talentGroups[2];
++    static CGTalentGroup_C m_talentGroups[MAX_TALENT_GROUPS]; // Custom: was [2]
+     static void EnterWorld();
+diff --git a/WoW/Source/Ui/TalentInfo_Scripts.cpp b/WoW/Source/Ui/TalentInfo_Scripts.cpp
+index d7432e8f..1f4aeecd 100644
+--- a/WoW/Source/Ui/TalentInfo_Scripts.cpp
++++ b/WoW/Source/Ui/TalentInfo_Scripts.cpp
+@@ -23,3 +23,4 @@
+ // STATIC: 0x00AD05E8
+-static int32_t s_activateTalentGroupSpells[2] = { 63645, 63644 };
++// Custom: specs 3-8 switch with WHE F-174's spells (the server's ActivateExtraSpecSpells); was [2]
++static int32_t s_activateTalentGroupSpells[MAX_TALENT_GROUPS] = { 63645, 63644, 14999418, 14999419, 14999420, 14999421, 14999422, 14999423 };
+ 
+@@ -119,3 +120,3 @@ static int32_t Script_SetActiveTalentGroup(lua_State* L) {
+ 
+-    if (group != CGTalentInfo::m_activeTalentGroup && group < CGTalentInfo::m_numTalentGroups && group < 2) {
++    if (group != CGTalentInfo::m_activeTalentGroup && group < CGTalentInfo::m_numTalentGroups && group < MAX_TALENT_GROUPS) { // Custom: was 2
+         Spell_C_ClickSpell(s_activateTalentGroupSpells[group], nullptr, ClntObjMgrGetActivePlayer());

@@ -24,8 +24,22 @@ EXTRA_SQL_DUMPS=("/path/to/ac-worldserver.sql")
 LOCAL_SOURCE_DIR="/home/youruser/dev/wow-modpaks"
 REMOTE_SOURCE_DIR="/home/youruser/wow"
 
-# Clean baseline database dump instead of reimporting DBCs every time
-DBC_BASELINE="/path/to/dbc-baseline.sql"
+# Clean baseline DBC database dump to load instead of reimporting DBCs every
+# time (a fresh dbctool import of the stock DBCs, before any modpak SQL).
+# If unset, the only *.sql file directly inside ORIGINAL_DBC is used.
+DBC_DUMP="/path/to/dbc-baseline.sql"
+
+# Extra SQL databases with a dump in EXTRA_SQL_DUMPS are only rebuilt when
+# something that feeds them changed (dump, modpak SQL, variables, read DBC
+# data). Set to true (or pass --force-rebuild) to always rebuild them.
+FORCE_REBUILD=false
+
+# Exported from player_race_template when WORLD_DATABASE is set, for the client's
+# shapeshiftSkinColorRaces.
+#SKIN_COLOR_RACES_CSV="/path/to/server/data/dbc/ShapeshiftSkinColorRaces.csv"
+
+# build-dbc.sh stops if the manifest assigns race IDs above this.
+#MAX_RACE_ID=31
 
 # Where build-patch.sh writes combined-<target>.patch: the
 # patches/<target>/ folders of the modpaks in the manifest (see README).
@@ -38,12 +52,6 @@ DBC_BASELINE="/path/to/dbc-baseline.sql"
 # SERVER_DBC unless SHAPESHIFT_MODEL_CSV or SKIN_COLOR_RACES_CSV say otherwise.
 #WORLD_DATABASE="test_world"
 #SHAPESHIFT_MODEL_CSV="/path/to/server/data/dbc/PlayerShapeshiftModel.csv"
-# It is also needed to export ShapeshiftSkinColorRaces.csv, for the client's
-# shapeshiftSkinColorRaces, from player_race_template.
-#SKIN_COLOR_RACES_CSV="/path/to/server/data/dbc/ShapeshiftSkinColorRaces.csv"
-
-# build-dbc.sh stops if the manifest assigns race IDs above this.
-#MAX_RACE_ID=31
 
 # The client's stock Textures\Minimap\md5translate.trs (extract it from the
 # client's MPQs). When set, the md5translate rows of the modpaks' dbc/ SQL are

@@ -1,8 +1,8 @@
 diff --git a/src/server/apps/worldserver/worldserver.conf.dist b/src/server/apps/worldserver/worldserver.conf.dist
-index 3a906ae..e736067 100644
+index 635835f..b9f61b0 100644
 --- a/src/server/apps/worldserver/worldserver.conf.dist
 +++ b/src/server/apps/worldserver/worldserver.conf.dist
-@@ -1634,6 +1634,15 @@ GM.TicketSystem.ChanceOfGMSurvey = 50
+@@ -1629,6 +1629,15 @@ GM.TicketSystem.ChanceOfGMSurvey = 50
  
  DisableWaterBreath = 4
  
@@ -19,10 +19,10 @@ index 3a906ae..e736067 100644
  #    AllFlightPaths
  #        Description: Character knows all flight paths (of both factions) after creation.
 diff --git a/src/server/game/Entities/Player/Player.cpp b/src/server/game/Entities/Player/Player.cpp
-index 324b3d2..9863d52 100644
+index 3a632c8..bbf2498 100644
 --- a/src/server/game/Entities/Player/Player.cpp
 +++ b/src/server/game/Entities/Player/Player.cpp
-@@ -936,7 +936,7 @@ void Player::HandleDrowning(uint32 time_diff)
+@@ -976,7 +976,7 @@ void Player::HandleDrowning(uint32 time_diff)
      }
  
      // In dark water
@@ -32,7 +32,7 @@ index 324b3d2..9863d52 100644
          // Fatigue timer not activated - activate it
          if (m_MirrorTimer[FATIGUE_TIMER] == DISABLED_MIRROR_TIMER)
 diff --git a/src/server/game/World/WorldConfig.cpp b/src/server/game/World/WorldConfig.cpp
-index fc8e7c9..e948e3c 100644
+index a39e23b..547dae6 100644
 --- a/src/server/game/World/WorldConfig.cpp
 +++ b/src/server/game/World/WorldConfig.cpp
 @@ -339,6 +339,8 @@ void WorldConfig::BuildConfigCache()

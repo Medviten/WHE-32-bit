@@ -1,0 +1,35 @@
+diff --git a/src/Ai/Base/Value/QuestValues.cpp b/src/Ai/Base/Value/QuestValues.cpp
+index 42407a15..30e5b9f8 100644
+--- a/src/Ai/Base/Value/QuestValues.cpp
++++ b/src/Ai/Base/Value/QuestValues.cpp
+@@ -346,7 +346,9 @@ uint8 FreeQuestLogSlotValue::Calculate()
+         numQuest++;
+     }
+ 
+-    return MAX_QUEST_LOG_SIZE - numQuest;
++    // Custom: Quests.LogSize slots are usable, not all MAX_QUEST_LOG_SIZE (255 with the larger quest log)
++    uint16 size = Player::GetQuestLogSize();
++    return numQuest >= size ? 0 : uint8(size - numQuest);
+ }
+ 
+ uint32 DialogStatusValue::getDialogStatus(Player* bot, int32 questgiver, uint32 questId)
+diff --git a/src/Mgr/Travel/TravelMgr.cpp b/src/Mgr/Travel/TravelMgr.cpp
+index 268a1064..addc0c03 100644
+--- a/src/Mgr/Travel/TravelMgr.cpp
++++ b/src/Mgr/Travel/TravelMgr.cpp
+@@ -1344,10 +1344,13 @@ bool ExploreTravelDestination::isActive(Player* bot)
+     if (area->exploreFlag == 0xffff)
+         return false;
+ 
+-    int offset = area->exploreFlag / 32;
++    uint32 offset = area->exploreFlag / 32;
++    if (offset >= PLAYER_EXPLORED_ZONES_SIZE)
++        return false;
+ 
+     uint32 val = (uint32)(1 << (area->exploreFlag % 32));
+-    uint32 currFields = bot->GetUInt32Value(PLAYER_EXPLORED_ZONES_1 + offset);
++    // Custom: area bits past 4095 are in the appended PLAYER_EXPLORED_ZONES_EXT_1 (azerothcore-wotlk-256-bit)
++    uint32 currFields = bot->GetUInt32Value(PlayerExploredZonesField(offset));
+ 
+     return !(currFields & val);
+ }

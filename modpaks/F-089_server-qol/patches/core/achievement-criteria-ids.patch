@@ -8,7 +8,7 @@ index 000000000..e743fcf92
 +-- rejected their progress ("Out of range value for column 'criteria'"), so it was never saved.
 +ALTER TABLE `character_achievement_progress` MODIFY `criteria` INT UNSIGNED NOT NULL;
 diff --git a/src/server/game/Achievements/AchievementMgr.cpp b/src/server/game/Achievements/AchievementMgr.cpp
-index 210d7818e..290a8df16 100644
+index 57678f3bf..78d4b0c4e 100644
 --- a/src/server/game/Achievements/AchievementMgr.cpp
 +++ b/src/server/game/Achievements/AchievementMgr.cpp
 @@ -652,7 +652,7 @@ void AchievementMgr::LoadFromDB(PreparedQueryResult achievementResult, PreparedQ

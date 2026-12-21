@@ -6,13 +6,25 @@
 - Moves coordinates for Azuremyst and Quel'Thalas NPCs, spawns, quests, graveyards, etc.
 - Music and sounds in new zones
 - `.tele` targets for the new zones: TolBarad, Surwich, Gilneas (replaces stock's), CavernsOfConsumption, Vashjir (or Vashj'ir), LostIsles, Maelstrom, Kezan, Crestfall, Havenswood, Deepholm. Deepholm, the Maelstrom and Pandaria are set to expansion 2 (`dbc/[F-010]_map.sql`), since the core keeps players off maps above the server's expansion
+- EasternPlaguelands moved to Light's Hope Chapel (stock's spot lies over a gap in Open Azeroth's terrain), and Kezan to
+  the goblin start at KTC headquarters (the old spot was under the ground)
+- `.tele` targets for 295 of Open Azeroth's areas on Kalimdor and the Eastern Kingdoms, named after them in CamelCase
+  (KeelHarbor; `.tele` also finds a part of a name, so `.tele keelharb` works). Each is the dry, whole, flat map chunk
+  nearest the middle of the area; where no chunk is dry (35 areas, nearly all Vashj'ir's), a whole one under water, 3
+  yards above the sea floor. GilneasCity is an alias of Gilneas. Made by `tools/races/oa_area_tele.py`, which lists
+  the areas it leaves out: names stock already has, names two areas share, and areas no terrain chunk carries (most of
+  Gilneas's and Kezan's, about half of Vashj'ir's)
+- 95 `.tele` targets from TrinityCore's Cataclysm world database (TDB 4.3.4, whose terrain Open Azeroth's is
+  converted from): 70 stock doesn't have (TwilightHighlands, MountHyjal, NorthernBarrens, RuinsOfGilneas,
+  KelptharForest, ThroneOfTheTides...), and 25 hand-placed spots that replace generated ones (HallsOfOrigination,
+  Highbank...). Made by `tools/races/tdb_tele_import.py`
 
 ### Spawn fixes
 - `sql/db-world/base/[I-392]_valley_of_the_watchers_lotus.sql` moves Purple Lotus node 216186 (Valley of the Watchers, Tanaris) out of a closed pocket in Open Azeroth's Uldum entrance building, to open ground east of it
 - `sql/db-world/base/[AUTO,I-170]_mesh_fix_gameobject_un_goro_crater.sql` lifts 113 Un'Goro Crater spawns out of Open Azeroth's terrain. Its revert file (stock positions) used to sit beside it and ran after it, undoing every move; it's gone
 - `sql/db-world/base/[I-393]_un_goro_underground_nodes.sql` lifts 7 more Un'Goro nodes 1.8-2.7 yd under the terrain onto it (power crystals, a Bloodpetal Sprout and the mithril/gold/truesilver spot at -7001 -2451)
-- `sql/db-world/base/[I-394]_oa_node_fixes.sql` fixes 130 herb, ore and other lootable spawns on Kalimdor and the Eastern Kingdoms that Open Azeroth's edits left under raised ground (the Redridge - Swamp of Sorrows path, the Greymane Wall), floating over lowered ground (Deadwood Village in Felwood) or inside doodads it added (Zul'Aman trees, Winterspring). Made by WHE-256-bit's `tools/races/oa_node_check.py`, which compares each spawn with OA's tile and the stock tile it replaced; spawns in mines and caves OA added, or under its buildings, are listed for review, not moved
-- `sql/db-world/base/[I-396]_node_report_fixes.sql` fixes stock nodes players reported with `.node` (a Zangarmarsh Glowcap inside a mushroom, a Blade's Edge Nightmare Vine inside a Legion Flak Cannon)
+- `sql/db-world/base/[I-394]_oa_node_fixes.sql` fixes 130 herb, ore and other lootable spawns on Kalimdor and the Eastern Kingdoms that Open Azeroth's edits left under raised ground (the Redridge - Swamp of Sorrows path, the Greymane Wall), floating over lowered ground (Deadwood Village in Felwood) or inside doodads it added (Zul'Aman trees, Winterspring). Made by `tools/races/oa_node_check.py`, which compares each spawn with OA's tile and the stock tile it replaced; spawns in mines and caves OA added, or under its buildings, are listed for review, not moved. F-130's own spawns get the same fix in its `zz_[I-394]_oa_node_fixes.sql`
+- `sql/db-world/base/[I-396]_node_report_fixes.sql` fixes stock nodes players reported with `.node` (a Zangarmarsh Glowcap inside a mushroom, a Blade's Edge Nightmare Vine inside a Legion Flak Cannon); F-146 has its own `zz_[I-396]_node_report_fixes.sql`
 
 ### Known Issues
 - Minimaps not visible in some places

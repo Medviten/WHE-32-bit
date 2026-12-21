@@ -1,0 +1,115 @@
+diff --git a/src/server/apps/worldserver/worldserver.conf.dist b/src/server/apps/worldserver/worldserver.conf.dist
+index 5894c6e24..bac5042dc 100644
+--- a/src/server/apps/worldserver/worldserver.conf.dist
++++ b/src/server/apps/worldserver/worldserver.conf.dist
+@@ -2206,6 +2206,16 @@ StartPlayerLevel = 1
+ 
+ StartHeroicPlayerLevel = 55
+ 
++#
++#    StartDemonHunterPlayerLevel
++#        Description: Starting level for Demon Hunters after creation (WHE). The other hero class rules are the
++#                     Death Knight's: HeroicCharactersPerRealm, CharacterCreating.MinLevelForHeroicCharacter,
++#                     StartHeroicPlayerMoney.
++#        Range:       1-MaxPlayerLevel
++#        Default:     55
++
++StartDemonHunterPlayerLevel = 55
++
+ #
+ #    SkipCinematics
+ #        Description: Disable cinematic intro at first login after character creation.
+diff --git a/src/server/game/Entities/Player/Player.cpp b/src/server/game/Entities/Player/Player.cpp
+index af029b0f0..56fd35290 100644
+--- a/src/server/game/Entities/Player/Player.cpp
++++ b/src/server/game/Entities/Player/Player.cpp
+@@ -490,6 +490,9 @@ void Player::CleanupsBeforeDelete(bool finalCleanup)
+ // Custom: WHE custom class support
+ uint32 Player::GetClassStartLevel(uint8 classId)
+ {
++    if (classId == CLASS_DEMON_HUNTER) // Custom: WHE Demon Hunter
++        return sWorld->getIntConfig(CONFIG_START_DEMON_HUNTER_PLAYER_LEVEL);
++
+     return IsHeroClass(classId) ? sWorld->getIntConfig(CONFIG_START_HEROIC_PLAYER_LEVEL) : sWorld->getIntConfig(CONFIG_START_PLAYER_LEVEL);
+ }
+ 
+@@ -16939,6 +16942,7 @@ std::string Player::GetPlayerName()
+ 
+     switch (getClass())
+     {
++        case CLASS_DEMON_HUNTER: color = "|cffA330C9"; break; // Custom: WHE Demon Hunter, retail's colour
+         case CLASS_DEATH_KNIGHT: color = "|cffC41F3B"; break;
+         case CLASS_DRUID:        color = "|cffFF7D0A"; break;
+         case CLASS_HUNTER:       color = "|cffABD473"; break;
+diff --git a/src/server/game/World/WorldConfig.cpp b/src/server/game/World/WorldConfig.cpp
+index 53e501ee6..2cfe1b526 100644
+--- a/src/server/game/World/WorldConfig.cpp
++++ b/src/server/game/World/WorldConfig.cpp
+@@ -249,6 +249,8 @@ void WorldConfig::BuildConfigCache()
+     SetConfigValue<uint32>(CONFIG_START_HEROIC_PLAYER_LEVEL, "StartHeroicPlayerLevel", 55, ConfigValueCache::Reloadable::Yes, [this](uint32 const& value) { return value > 0 && value <= GetConfigValue<uint32>(CONFIG_MAX_PLAYER_LEVEL); }, "> 0 && <= CONFIG_MAX_PLAYER_LEVEL");
+ 
+     SetConfigValue<uint32>(CONFIG_START_PLAYER_MONEY, "StartPlayerMoney", 0, ConfigValueCache::Reloadable::Yes, [](uint32 const& value) { return value <= MAX_MONEY_AMOUNT; }, "<= MAX_MONEY_AMOUNT");
++    // Custom: WHE Demon Hunter, its own start level (a hero class otherwise starts at StartHeroicPlayerLevel)
++    SetConfigValue<uint32>(CONFIG_START_DEMON_HUNTER_PLAYER_LEVEL, "StartDemonHunterPlayerLevel", 55, ConfigValueCache::Reloadable::Yes, [this](uint32 const& value) { return value > 0 && value <= GetConfigValue<uint32>(CONFIG_MAX_PLAYER_LEVEL); }, "> 0 && <= CONFIG_MAX_PLAYER_LEVEL");
+     SetConfigValue<uint32>(CONFIG_START_HEROIC_PLAYER_MONEY, "StartHeroicPlayerMoney", 2000, ConfigValueCache::Reloadable::Yes, [](uint32 const& value) { return value <= MAX_MONEY_AMOUNT; }, "<= MAX_MONEY_AMOUNT");
+ 
+     SetConfigValue<uint32>(CONFIG_MAX_HONOR_POINTS, "MaxHonorPoints", 75000);
+diff --git a/src/server/game/World/WorldConfig.h b/src/server/game/World/WorldConfig.h
+index 9fff4234a..5690e5cdd 100644
+--- a/src/server/game/World/WorldConfig.h
++++ b/src/server/game/World/WorldConfig.h
+@@ -206,6 +206,7 @@ enum ServerConfigs
+     CONFIG_MIN_DUALSPEC_LEVEL,
+     CONFIG_START_PLAYER_LEVEL,
+     CONFIG_START_HEROIC_PLAYER_LEVEL,
++    CONFIG_START_DEMON_HUNTER_PLAYER_LEVEL, // Custom: WHE Demon Hunter
+     CONFIG_START_PLAYER_MONEY,
+     CONFIG_START_HEROIC_PLAYER_MONEY,
+     CONFIG_MAX_HONOR_POINTS,
+diff --git a/src/server/scripts/Commands/cs_misc.cpp b/src/server/scripts/Commands/cs_misc.cpp
+index 19fb7d2d2..15820d2a3 100644
+--- a/src/server/scripts/Commands/cs_misc.cpp
++++ b/src/server/scripts/Commands/cs_misc.cpp
+@@ -2503,6 +2503,9 @@ public:
+             case CLASS_DRUID:
+                 classStr = "Druid";
+                 break;
++            case CLASS_DEMON_HUNTER: // Custom: WHE Demon Hunter
++                classStr = "Demon Hunter";
++                break;
+         }
+ 
+         handler->PSendSysMessage(LANG_PINFO_CHR_RACE, (gender == 0 ? handler->GetAcoreString(LANG_CHARACTER_GENDER_MALE) : handler->GetAcoreString(LANG_CHARACTER_GENDER_FEMALE)), raceStr, classStr);
+diff --git a/src/server/shared/SharedDefines.h b/src/server/shared/SharedDefines.h
+index 8d2a84e4d..c6229c220 100644
+--- a/src/server/shared/SharedDefines.h
++++ b/src/server/shared/SharedDefines.h
+@@ -146,20 +146,26 @@ enum Classes
+ // Custom: WHE custom class support. A class modpak declares its class id here, outside the Classes enum, and extends the
+ // hooks below, so its core patch doesn't depend on other modpaks' edits to the enum or the per-class tables.
+ 
++// Custom: WHE Demon Hunter, retail's class id
++constexpr uint8 CLASS_DEMON_HUNTER = 12;
++
+ // Custom: WHE custom class support, the playable classes past the stock ones
+-#define CLASSMASK_CUSTOM_PLAYABLE 0
++#define CLASSMASK_CUSTOM_PLAYABLE (1<<(CLASS_DEMON_HUNTER-1)) // Custom: WHE Demon Hunter
+ 
+ // Custom: WHE custom class support, a class that starts at a higher level and counts against HeroicCharactersPerRealm
+ // (Death Knight in stock, where every check named it)
+ inline bool IsHeroClass(uint8 classId)
+ {
+-    return classId == CLASS_DEATH_KNIGHT;
++    return classId == CLASS_DEATH_KNIGHT || classId == CLASS_DEMON_HUNTER; // Custom: WHE Demon Hunter
+ }
+ 
+ // Custom: WHE custom class support, the stock class whose dodge, parry and miss values a class uses (the per-class
+ // tables only hold the stock classes); a class past them without its own pick uses the Warrior's
+ inline uint8 GetStatTemplateClass(uint8 classId)
+ {
++    if (classId == CLASS_DEMON_HUNTER) // Custom: WHE Demon Hunter, the Rogue's (agility, leather, parries)
++        return CLASS_ROGUE;
++
+     return classId <= CLASS_DRUID ? classId : uint8(CLASS_WARRIOR);
+ }
+ 

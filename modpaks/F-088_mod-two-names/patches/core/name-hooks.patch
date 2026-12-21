@@ -1,8 +1,8 @@
 diff --git a/src/server/game/Globals/ObjectMgr.cpp b/src/server/game/Globals/ObjectMgr.cpp
-index 09f1318fd..896a258c8 100644
+index 487ca6863..caf1febd8 100644
 --- a/src/server/game/Globals/ObjectMgr.cpp
 +++ b/src/server/game/Globals/ObjectMgr.cpp
-@@ -209,6 +209,10 @@ std::string ScriptInfo::GetDebugInfo() const
+@@ -210,6 +210,10 @@ std::string ScriptInfo::GetDebugInfo() const
  
  bool normalizePlayerName(std::string& name)
  {
@@ -13,7 +13,7 @@ index 09f1318fd..896a258c8 100644
      if (name.empty())
          return false;
  
-@@ -9338,6 +9342,10 @@ bool isValidString(std::wstring wstr, uint32 strictMask, bool numericOrSpace, bo
+@@ -9313,6 +9317,10 @@ bool isValidString(std::wstring wstr, uint32 strictMask, bool numericOrSpace, bo
  
  uint8 ObjectMgr::CheckPlayerName(std::string_view name, bool create)
  {
@@ -81,10 +81,10 @@ index 9ed20ab23..dd91fa411 100644
  
  #endif
 diff --git a/src/server/game/Scripting/ScriptMgr.h b/src/server/game/Scripting/ScriptMgr.h
-index 7749dfa8d..c9f59fbbe 100644
+index 7f0f30d3c..b239cbd5e 100644
 --- a/src/server/game/Scripting/ScriptMgr.h
 +++ b/src/server/game/Scripting/ScriptMgr.h
-@@ -713,6 +713,8 @@ public: /* MiscScript */
+@@ -712,6 +712,8 @@ public: /* MiscScript */
      void OnAfterLootTemplateProcess(Loot* loot, LootTemplate const* tab, LootStore const& store, Player* lootOwner, bool personal, bool noEmptyError, uint16 lootMode);
      void OnInstanceSave(InstanceSave* instanceSave);
      void GetDialogStatus(Player* player, Object* questgiver);
