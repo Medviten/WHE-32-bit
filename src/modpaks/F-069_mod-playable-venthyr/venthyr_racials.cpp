@@ -11,6 +11,7 @@
 #include "ScriptMgr.h"
 #include "SpellAuraEffects.h"
 #include "SpellAuras.h"
+#include "SpellHistory.h"
 #include "SpellInfo.h"
 #include "SpellMgr.h"
 #include "SpellScript.h"
@@ -56,7 +57,7 @@ namespace
         if (!active)
             return;
 
-        player->AddSpellCooldown(Hover, 0, HoverCooldown, true);
+        player->GetSpellHistory()->AddCooldown(Hover, 0, Milliseconds(HoverCooldown));
         WorldPacket packet;
         player->BuildCooldownPacket(packet, SPELL_COOLDOWN_FLAG_NONE, Hover, HoverCooldown);
         player->SendDirectMessage(&packet);

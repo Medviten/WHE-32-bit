@@ -8,6 +8,7 @@
 #include "ScriptMgr.h"
 #include "SpellAuraEffects.h"
 #include "SpellAuras.h"
+#include "SpellHistory.h"
 #include "SpellInfo.h"
 #include "SpellScript.h"
 #include "WorldPacket.h"
@@ -58,7 +59,7 @@ namespace
         if (player->IsAlive() && IsGrounded(player) && !player->IsInWater()
             && !player->IsMounted() && !player->GetVehicle() && !player->IsInFlight())
             player->HandleEmoteCommand(EMOTE_ONESHOT_LAND);
-        player->AddSpellCooldown(Ability, 0, Cooldown, true);
+        player->GetSpellHistory()->AddCooldown(Ability, 0, Milliseconds(Cooldown));
         WorldPacket packet;
         player->BuildCooldownPacket(packet, SPELL_COOLDOWN_FLAG_NONE, Ability, Cooldown);
         player->SendDirectMessage(&packet);
