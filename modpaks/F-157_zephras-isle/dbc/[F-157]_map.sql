@@ -26,3 +26,14 @@ INSERT INTO `map` SET
   `raid_offset` = 0,
   `max_players` = 0;
 
+-- Zephras Isle: normal difficulty. Without a row the core logs every spawn on it as a wrong spawn mask.
+DELETE FROM `mapdifficulty` WHERE `id` = 2991;
+INSERT INTO `mapdifficulty` SET
+  `id` = 2991,
+  `map_id` = 2991,
+  `difficulty` = 0,
+  `message_enus` = '',
+  `message_flags` = 16712188,
+  `lockout_duration` = 0,
+  `max_players` = 0,
+  `difficulty_string` = '';
