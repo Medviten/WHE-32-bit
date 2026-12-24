@@ -1,5 +1,5 @@
 -- charsections: 8304 inserts, 0 updates, 0 deletes
--- The native Skyborne from Kalibro's races package (tools/races/skyborne_native.py); the Forever client only reads row 0
+-- The native Skyborne from Kalibros's races package (tools/races/skyborne_native.py); the Forever client only reads row 0
 
 -- New entries
 DELETE FROM `charsections` WHERE `race` = @AllianceSkyborne;

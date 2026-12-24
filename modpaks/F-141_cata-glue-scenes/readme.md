@@ -14,6 +14,6 @@
 
 ### Known Issues
 - Downloaded from wago.tools (retail's copies of the 4.0 files, FileDataIDs 430171 and 429097) and converted with
-  Kalibro's wotlkconv: retail-only shadow batches are dropped
+  Kalibros's wotlkconv: retail-only shadow batches are dropped
 - UI_Gnome's two point lights (diffuse 2.7 and 2.9) lit the character far too brightly in 3.3.5a: scaled by 0.4 with
   `tools/models/m2_scale_lights.py`. Reconvert, and that has to be done again

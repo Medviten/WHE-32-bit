@@ -4,7 +4,7 @@
 ### Features
 - The Risen Depths: Sirus's custom zone (their map 10001, tiles `Sirus2`), an archipelago of naga isles and a sunken
   temple, here as its own map 10001 (directory `RisenDepths`, `.tele RisenDepths`). Ported by
-  `tools/models/risen_depths_port.py` from Kalibro's extract (`Risen_Depths_Extract_2026-10-04`, the newest copy of
+  `tools/models/risen_depths_port.py` from Kalibros's extract (`Risen_Depths_Extract_2026-10-04`, the newest copy of
   each file across Sirus's patch archives):
   - `dbc/[F-170]_map.sql`: the map (expansion 2, no loading screen)
   - `dbc/[F-170]_areatable.sql`: 27 areas (ids 30000 and up, explore bits 5938 and up), Sirus's Russian names

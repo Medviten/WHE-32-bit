@@ -1,5 +1,5 @@
 -- charsections: 3637 inserts, 0 updates, 0 deletes
--- From Kalibro's races package (Kalibros_Races_20261012, race 19), with its flags
+-- From Kalibros's races package (Kalibros_Races_20261012, race 19), with its flags
 
 -- New entries
 DELETE FROM `charsections` WHERE `race` = @VoidElf;

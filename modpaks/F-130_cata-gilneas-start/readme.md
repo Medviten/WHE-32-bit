@@ -25,7 +25,7 @@ Running Wild stays F-024's: taught at level 20 by `src/Worgoblin.cpp`.
 ### Client assets
 In WHE-common's `patch-A.MPQ`, from the 4.3.4 client's `art.MPQ` (still downloadable from Blizzard's CDN, the location in [ClientDownloader](https://github.com/The-Cataclysm-Preservation-Project/ClientDownloader)'s `WoW.mfil`; `tools/models/mpq_unpack.py` reads its format-4 archives):
 - the 88 NPC bakes the zone's Cataclysm creature displays name, `Textures\BakedNPCTextures\CreatureDisplayExtra-<id>.blp` (the `texture` column of `dbc/[F-130]_creaturedisplayinfoextra.sql`). BLP2, used as they are
-- the creature models of `CATA_MODELS` in the port script (mist fox, ettin, raven, crocodile, stagecoach harness and carriage), converted with Kalibro's wotlkconv, then `tools/models/m2_restore_anim_refs.py` (mist fox, raven) and `m2_unshare_tracks.py`. The mastiff is F-128's retail model at the same path; only the Cataclysm mastiff skins (gray, red, yellow) were added
+- the creature models of `CATA_MODELS` in the port script (mist fox, ettin, raven, crocodile, stagecoach harness and carriage), converted with Kalibros's wotlkconv, then `tools/models/m2_restore_anim_refs.py` (mist fox, raven) and `m2_unshare_tracks.py`. The mastiff is F-128's retail model at the same path; only the Cataclysm mastiff skins (gray, red, yellow) were added
 
 - the NPCs' outfit pieces: `tools/checks/f013_item_assets.py --modpak modpaks/F-130_cata-gilneas-start --art <art.MPQ> --copy` copies the armour and helm textures to WHE-common and stages the Cataclysm item models (helms in every race art.MPQ has, shoulders, weapons) for wotlkconv and `m2_unshare_tracks.py`. Without a helm's race variant an NPC of that race wears a missing-model cube. Only 21 icons are left, of NPC-only displays
 

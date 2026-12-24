@@ -1,4 +1,4 @@
--- characterfacialhairstyles: 39 inserts, 0 updates, 0 deletes (from Kalibro's races package (Kalibros_Races_20261012, race 19))
+-- characterfacialhairstyles: 39 inserts, 0 updates, 0 deletes (from Kalibros's races package (Kalibros_Races_20261012, race 19))
 
 -- New entries
 DELETE FROM `characterfacialhairstyles` WHERE `race` = @VoidElf;

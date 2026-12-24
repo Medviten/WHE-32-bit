@@ -1,4 +1,4 @@
--- charhairgeosets: 15 inserts, 0 updates, 0 deletes (from Kalibro's races package (Kalibros_Races_20261012, race 21))
+-- charhairgeosets: 15 inserts, 0 updates, 0 deletes (from Kalibros's races package (Kalibros_Races_20261012, race 21))
 
 -- New entries
 DELETE FROM `charhairgeosets` WHERE `race` = @LightforgedDraenei;

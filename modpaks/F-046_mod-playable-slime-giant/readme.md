@@ -11,7 +11,7 @@
       quests and items)
     - Kin: Undead (voice, emotes and names, copied at build time)
     - Helmet prefix 'Kt' (Kul Tiran helmets): the model's attachment points match Kul Tiran's
-- Based on Kalibro's Slime Giant for EsteriaWoW (`Engine/Source/Retail/SlimeGiant.h` in his client)
+- Based on Kalibros's Slime Giant for EsteriaWoW (`Engine/Source/Retail/SlimeGiant.h` in his client)
 
 ### Requirements
 - Custom client with `creatureSkinRaces` containing 43 (the default is "41,43"): the atlas skin is composited
@@ -22,7 +22,7 @@
 ### How the assets were made
 1. Download the model, its skin (3491636), animations (3491581-3491635), the environment texture (3754771) and the
    colour textures (3491663-3491672: atlas + goo per colour) by FileDataID, e.g. from wago.tools
-2. Convert with Kalibro's converter (`RaceGuide/sources/Converter`, `wotlkconv convert`), using a listfile that maps
+2. Convert with Kalibros's converter (`RaceGuide/sources/Converter`, `wotlkconv convert`), using a listfile that maps
    the FileDataIDs to `character/slimegiant/male/slimegiantmale*`
 3. `python -I tools/models/slimegiant_prep.py <in.m2> <in00.skin> <out.m2> <out00.skin>`:
     - texture 0 (retail type 11, the colour atlas) → type 1, the CharSections skin texture
@@ -36,7 +36,7 @@
 - No armour textures on the body (creature-style skin); no cloak model
 - The goo batches use the 3.3.5 default combiner (Mod_Opaque), not the retail Mod_Mod / Opaque_Mod (those need
   texture combiner combos, which change the file layout)
-- Kalibro's 30 extra slime colours are not included: they recolour the atlas only, not the goo texture
+- Kalibros's 30 extra slime colours are not included: they recolour the atlas only, not the goo texture
 - Retail animations without a 3.3.5 counterpart (IDs above 505) are never played
 - Placeholder race icon (Undead) and racial faction name and description
 - Character creation camera is not tuned for the model's size

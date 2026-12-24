@@ -4,7 +4,7 @@
 ### Features
 - Playable Skyborne (Horde)
     - Forever model and customization only in the 256-bit version (WHE-256-bit with the wowdecomp-256-bit client and azerothcore-wotlk-256-bit)
-    - Shows the native model from Kalibro's races package: 5 skin colours x 26 eye colours, 10 faces, 25 (male) / 29 (female) hair styles each with or without feathers, 32 hair colours, and beard x eyebrows (male) / eyebrows (female) as facial styles
+    - Shows the native model from Kalibros's races package: 5 skin colours x 26 eye colours, 10 faces, 25 (male) / 29 (female) hair styles each with or without feathers, 32 hair colours, and beard x eyebrows (male) / eyebrows (female) as facial styles
     - Home: Blood Elf (classes, start position, start outfits, action bars, stats, totems, druid forms, race-restricted
       quests and items)
     - Kin: Blood Elf (names, and the voice lines Forever lacks)
@@ -21,4 +21,4 @@
 - No racial abilities yet
 - No racial mount
 - Placeholder racial faction name and description
-- Native look: one feather colour (Seafoam), Long ears, no horns, blindfolds, tattoos or jewelry, and only 26 of the 47 eye colours (Kalibro's bake); the 130 skin colours make that slider long
+- Native look: one feather colour (Seafoam), Long ears, no horns, blindfolds, tattoos or jewelry, and only 26 of the 47 eye colours (Kalibros's bake); the 130 skin colours make that slider long

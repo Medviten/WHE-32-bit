@@ -2,7 +2,7 @@
 ## F-164_seamless-continents
 
 ### Features
-- Sail, swim or fly between the continents without a loading screen: Kalibro's seamless ocean (mod-seamless-ocean and
+- Sail, swim or fly between the continents without a loading screen: Kalibros's seamless ocean (mod-seamless-ocean and
   its core and client parts) over our nine continents: Eastern Kingdoms (0), Kalimdor (1), Northrend (571), Pandaria
   (870), the Broken Isles (1220), Zandalar (1642), Kul Tiras (1643), the Dragon Isles (2444) and Khaz Algar (2552),
   and the Maelstrom (1469, Open Azeroth's MaelstromShaman: The Heart of Azeroth) on the whirlpool F-149's World map

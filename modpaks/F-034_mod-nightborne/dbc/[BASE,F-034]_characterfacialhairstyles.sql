@@ -1,4 +1,4 @@
--- characterfacialhairstyles: 469 inserts, 0 updates, 0 deletes (from Kalibro's races package (Kalibros_Races_20261012, race 17))
+-- characterfacialhairstyles: 469 inserts, 0 updates, 0 deletes (from Kalibros's races package (Kalibros_Races_20261012, race 17))
 
 -- New entries
 DELETE FROM `characterfacialhairstyles` WHERE `race` = @Nightborne;
