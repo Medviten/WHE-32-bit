@@ -65,7 +65,7 @@ python3 swap_server_maps.py 818 Balor <DataDir> --new-map        # and 815 Giln,
 - Magic Mirror: item, Item.dbc display and SpellIcon 1619000, spell 14999018 (Highborne Soul Mirror icon)
 - Maps 3161 `AzerothTurtle` and 3162 `KalimdorTurtle` (swap maps only, never entered); Turtle's maps keep their ids
 - Turtle's ids stay where nothing else uses them. Moved: 474 creature entries F-133/F-134 use (to 1610000 and up),
-  89 items (1610000 and up), 50 creature loot ids (1615000 and up), 174 area ids retail or another modpak uses (61000 and up: retail's ports keep retail's ids),
+  89 items (1610000 and up), 50 creature loot ids (1615000 and up), 174 area ids retail or another modpak uses (30000 and up: retail's ports keep retail's ids; below 32768 for quest_template.QuestSortID),
   11 flight masters (to free ids below 448); renumbered: WMOAreaTable (1610000), taxi paths (16100), path points
   (1610000). Area exploration bits 16100 and up. Reputation indices 189-197
 - Turtle's ranges as the module has them: spawn guids 9100001-9999999, quests 39001-80755, objects 12843-6000004,
