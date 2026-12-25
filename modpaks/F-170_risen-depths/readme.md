@@ -19,13 +19,19 @@
   - 279 NPCs (ids 1700000 + Sirus id % 10000; stock NPCs keep their ids), 3486 spawns at ADT ground height (guids
     17000001 and up). Swim movement for NPCs spawned underwater
   - Two versions of the zone, as on Sirus: the naga story (levels 2-13, quests 21202-21259) in phase 1, and the
-    level-80 version (dailies 26315-26326) in phase 0x08000000, which nothing sets yet
+    level-80 version (dailies 26315-26326) in phase 0x08000000, which players of level 80 and up get in the zone
+    (`[F-170]_quest_fixes.sql`: phase_definitions + a level condition)
   - 41 quests (1700000 + id % 10000), open to every race; prerequisites outside the zone are dropped
   - 104 items (1700000 + id - 100000 for 101xxx, 1702000 + id - 371000 for 371xxx), loot, skinning, pickpocket and
     vendor lists (items not scraped are left out), the Dwarven Chest
   - Display rows (CreatureDisplayInfo, CreatureModelData, Extra, ItemDisplayInfo 1700000 and up) only where our DBCs
     lack Sirus's look; `dbc/[F-170]_content_*.sql`. The models and textures they need are in `patch-RisenDepths.MPQ`
-- 17 quests have talk/cast objectives that need scripts (listed by the script); they can be taken but not finished
+- `sql/db-world/base/[F-170]_quest_fixes.sql`, by hand (2026-12-25, written by D:/wow-scratch/sirus/tools/f170_fixes.py)
+  for what the quest check found: the objects the quest items come from (Twine Algae, Supply Box, Water Lily, ...;
+  fetched from Sirus afterwards, 142 spawns, stock look-alike models, lootable only on the quest), the items five
+  quests hand over on accept (StartItem), Weakened Zendraks at the Offering Bowl, Orgglmm's spirit and Uun'sarg
+  summoned by their quest's giver on accept (SmartAI; talking to the spirit gives its credit)
+- Some talk/cast objectives still need scripts (listed by the script); they can be taken but not finished
 - No flight paths or SmartAI; Sirus's spells exist only where our Spell.dbc has the id
 
 ### Setup
