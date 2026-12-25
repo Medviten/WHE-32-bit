@@ -1,8 +1,8 @@
 diff --git a/src/server/scripts/Pet/pet_dk.cpp b/src/server/scripts/Pet/pet_dk.cpp
-index 1c62f96a0..c15163b70 100644
+index 22e7e462c..e716c0da7 100644
 --- a/src/server/scripts/Pet/pet_dk.cpp
 +++ b/src/server/scripts/Pet/pet_dk.cpp
-@@ -61,6 +61,11 @@ struct npc_pet_dk_ebon_gargoyle : ScriptedAI
+@@ -80,6 +80,11 @@ struct npc_pet_dk_ebon_gargoyle : ScriptedAI
          _targetGUID.Clear();
      }
  
@@ -14,3 +14,15 @@ index 1c62f96a0..c15163b70 100644
      void MovementInform(uint32 type, uint32 point) override
      {
          if (type == POINT_MOTION_TYPE && point == 1)
+@@ -143,7 +148,10 @@ struct npc_pet_dk_ebon_gargoyle : ScriptedAI
+         if (owner && owner->IsPlayer() && (!me->GetVictim() || me->GetVictim()->IsImmunedToSpell(sSpellMgr->GetSpellInfo(SPELL_GARGOYLE_STRIKE)) || !me->IsValidAttackTarget(me->GetVictim()) || !owner->CanSeeOrDetect(me->GetVictim())))
+         {
+             Unit* selection = owner->ToPlayer()->GetSelectedUnit();
+-            if (selection && selection != me->GetVictim() && me->IsValidAttackTarget(selection))
++            // Custom: only switch to the death knight's selection once the death knight is fighting it; a mob merely
++            // clicked on (not attacked) no longer gets the gargoyle flown at it.
++            if (selection && selection != me->GetVictim() && me->IsValidAttackTarget(selection) &&
++                (selection == owner->GetVictim() || selection->IsInCombatWith(owner)))
+             {
+                 me->GetMotionMaster()->Clear(false);
+                 SetGazeOn(selection);
