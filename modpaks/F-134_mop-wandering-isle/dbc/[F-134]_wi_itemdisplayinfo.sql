@@ -4855,7 +4855,7 @@ INSERT INTO `itemdisplayinfo` SET
   `right_model_texture` = '',
   `icon_1` = 'inv_misc_cape_20',
   `icon_2` = '',
-  `geoset_group_1` = 9,
+  `geoset_group_1` = 1,
   `geoset_group_2` = 0,
   `geoset_group_3` = 0,
   `flags` = 0,
