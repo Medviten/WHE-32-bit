@@ -3,6 +3,7 @@
 
 ### Features
 - Flyable Eastern Kingdoms and Kalimdor
+- Flyable Dalaran in Northrend, which Open Azeroth does not have (`[F-006]_areatable.sql`; delete the file for stock behaviour)
 - Custom taxi paths between Auberdine and Exodar
 
 ### Known Issues
