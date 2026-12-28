@@ -9,6 +9,7 @@
 - Team-dependent kills reward both teams' factions (core patch; `AllowTwoSide.KillReputation = 0` turns it off)
 - War with a whole team instead of single factions: "At War" on any Alliance (or Horde) faction is war with all of them, so you choose to be friendly with both teams, one or neither. It works both ways: you can attack that team's NPCs and they attack you. New characters start at war with the other team (core patch; `AllowTwoSide.TeamWar = 0` and `AllowTwoSide.TeamWarDefault = 0` turn it off)
 - Kill targets from other modpaks whose faction it makes friendly to all players get faction 14 instead (`[F-003]_creature_template.sql`; so far the Lost Isles' SI:7 Assassins)
+- Both teams can enter the Silver Enclave and Sunreaver's Sanctuary in Dalaran: the guards no longer teleport the other team out (`[F-003]_dalaran_guards.sql`; delete the file for stock behaviour)
 - Empties AzerothCore's `factiontemplate_dbc` table, whose stock rows would otherwise override the changed FactionTemplate.dbc on the server (`[F-003]_factiontemplate_dbc.sql`)
 
 ### Teleport network (optional)
