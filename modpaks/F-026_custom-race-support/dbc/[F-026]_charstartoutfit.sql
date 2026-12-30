@@ -150,3 +150,8 @@ UPDATE `charstartoutfit` AS `o` JOIN `hunter_kit` AS `k` ON `k`.`race` = `o`.`ra
 WHERE `o`.`class` = @Hunter;
 
 DROP TEMPORARY TABLE `hunter_kit`;
+
+-- Races that copied the Tauren Warrior's outfit got its two-handed mace, but of the Horde only Tauren and Goblin
+-- Warriors start with that skill: the others get the Blood Elf Warrior's two-handed sword (same InventoryType)
+UPDATE `charstartoutfit` SET `item_4` = @BattlewornClaymoreItem, `display_item_4` = @BattlewornClaymoreItemDisplay
+WHERE `class` = @Warrior AND `race` != @Tauren AND `item_4` = @BattlewornBludgeonItem;
